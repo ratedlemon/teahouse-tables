@@ -19,4 +19,12 @@
 // project to talk to. Who may read or write what is controlled by the
 // security rules you set in the Firebase console.
 // ============================================================
-const FIREBASE_CONFIG = null;
+const FIREBASE_CONFIG = {
+    apiKey: "AIzaSyC_M1DnFNAl31kdyiSdkNKmMOdEf-iKEwc",
+    authDomain: "teahouse-tables.firebaseapp.com",
+    databaseURL: "https://teahouse-tables-default-rtdb.firebaseio.com",
+    projectId: "teahouse-tables",
+    storageBucket: "teahouse-tables.firebasestorage.app",
+    messagingSenderId: "358627279625",
+    appId: "1:358627279625:web:d4aa25de0a4941e85889d8"
+  };

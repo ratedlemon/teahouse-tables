@@ -35,3 +35,29 @@
   .btn:focus-visible, select:focus-visible { outline: 3px solid #8fd3ff; outline-offset: 2px; }
   select { min-height: 44px; border-radius: 12px; padding: 0 10px; background: #0b2a1c; color: var(--ink); border: 1px solid #4c7a62; }
   label.diff { font-size: .85rem; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+
+  /* ===================== PLAY WITH FRIENDS (lobby) ===================== */
+  a.btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+  #lobby { width: min(440px, calc(100vw - 24px)); border: 0; border-radius: 18px; padding: 20px; background: #fffdf6; color: #161616; }
+  #lobby::backdrop { background: rgba(0, 0, 0, .7); }
+  #lobby h2 { margin: 0 0 12px; font-size: 1.25rem; }
+  #lobby p { margin: 0 0 10px; }
+  #lobby form { display: grid; gap: 8px; }
+  #lobby label { font-weight: 600; font-size: .9rem; }
+  #lobby input { font: inherit; font-size: 16px; min-height: 44px; padding: 0 12px; border: 1px solid #b9b2a5; border-radius: 10px; background: #fff; color: #161616; width: 100%; }
+  #lobby input:focus-visible { outline: 3px solid #8fd3ff; }
+  #lobby .btn.primary { width: 100%; margin-top: 6px; }
+  #lobby .code { font-size: 1.4rem; letter-spacing: .12em; }
+  #lobby .invite { display: flex; gap: 6px; margin-bottom: 8px; }
+  #lobby .invite input { flex: 1; }
+  #lobby .seats { padding-left: 1.4em; margin: 12px 0; }
+  #lobby .seats li { padding: 7px 0; border-bottom: 1px solid #ece6da; }
+  #lobby .tag { font-size: .72rem; background: #1f6b55; color: #fff; border-radius: 99px; padding: 1px 8px; margin-left: 4px; }
+  #lobby .tag.you { background: #ffcf4a; color: #2a1a00; }
+  #lobby .empty { color: #6d665c; }
+  #lobby .wait { font-weight: 600; color: #1f6b55; }
+  #lobby .err { color: #a4161a; font-weight: 600; }
+  #lobby .leave { display: inline-block; margin-top: 12px; color: #555; min-height: 44px; line-height: 44px; }
+  #netBanner { position: fixed; top: 0; left: 0; right: 0; z-index: 10; background: var(--gold); color: #2a1a00; text-align: center; padding: 10px; font-weight: 700; }
+  /* Anything marked hidden stays hidden, even if another rule gives it a display style */
+  [hidden] { display: none !important; }

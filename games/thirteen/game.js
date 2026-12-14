@@ -6,12 +6,17 @@
 // =====================================================================
 // PART 7 — GAME STATE (everything the game needs to remember)
 // =====================================================================
+const BOT_NAMES = ['Bot Anh', 'Bot An', 'Bot Bình', 'Bot Châu'];
 const players = [
   { name: 'You',      bot: false },
   { name: 'Bot An',   bot: true },
   { name: 'Bot Bình', bot: true },
   { name: 'Bot Châu', bot: true },
-].map(p => ({ ...p, hand: [], passed: false, finished: false, points: 0 }));
+].map(p => ({ ...p, uid: null, hand: [], passed: false, finished: false, points: 0 }));
+
+// ME = which seat is "you" on this screen. Playing alone it's always 0.
+// Online, a guest might be seat 2 — the screen turns the table so you're at the bottom.
+let ME = 0;
 
 // Finishing places. Vietnamese names: Nhất (1st), Nhì (2nd), Ba (3rd), Bét (last).
 const PLACES = [
@@ -30,6 +35,8 @@ const state = {
   over: false,
   lastWinner: null,
   finishOrder: [],        // player numbers in the order they ran out of cards
+  results: null,          // filled in when a game ends, so every screen can show them
+  gameNo: 0,
   message: ''
 };
 const selected = new Set(); // values of the cards you've tapped
@@ -37,7 +44,13 @@ let playCounter = 0;        // goes up by 1 with every play, so we know when to 
 let shownPlayId = null;     // which play the table is currently showing
 let flyFrom = {};           // where each of YOUR played cards started, for the animation
 let botTimer = null;
-const verb = (i, you, them) => (i === 0 ? you : them); // "You have" vs "Bot An has"
+let resultsShownFor = null;  // which game's results popup we've already shown
+// "You have" vs "Bot An has". Online everyone has a real name, so always "has".
+const verb = (i, you, them) => (!Online.active && i === 0 ? you : them);
+// Should the computer play this seat? Bots always; online, the host also covers
+// for a friend who has lost their connection, so the game doesn't get stuck.
+const actsAsBot = i => players[i].bot ||
+  (Online.active && Online.isHost && i !== ME && !Online.isPresent(players[i].uid));
 const placeOf = i => state.finishOrder.indexOf(i);       // -1 if not finished yet
 const stillPlaying = () => players.filter(p => !p.finished).length;
 
@@ -46,7 +59,8 @@ const stillPlaying = () => players.filter(p => !p.finished).length;
 // =====================================================================
 function startGame() {
   clearTimeout(botTimer);
-  document.getElementById('overlay').classList.remove('show');
+  state.results = null;
+  state.gameNo++;
   const deck = shuffle(newDeck());
   players.forEach((p, i) => {
     p.hand = deck.slice(i * 13, i * 13 + 13).sort(byValue);
@@ -81,12 +95,19 @@ function startGame() {
 function nextTurn() {
   if (state.over) return;
   render();
-  if (players[state.turn].bot) {
-    // Bots play faster once you're out, so you aren't waiting long for the result.
-    let delay = BOT_THINK_MS.min + Math.random() * (BOT_THINK_MS.max - BOT_THINK_MS.min);
-    if (players[0].finished) delay /= 3;
-    botTimer = setTimeout(() => botMove(state.turn), delay);
-  }
+  armBot();
+}
+
+// If it's a bot's turn, start its "thinking" timer. (Online, only the host runs bots.)
+function armBot() {
+  clearTimeout(botTimer);
+  if (state.over || (Online.active && !Online.isHost)) return;
+  const i = state.turn;
+  if (!actsAsBot(i)) return;
+  let delay = BOT_THINK_MS.min + Math.random() * (BOT_THINK_MS.max - BOT_THINK_MS.min);
+  // Bots play faster once every real person is out, so nobody waits long for the result.
+  if (players.every(p => p.bot || p.finished)) delay /= 3;
+  botTimer = setTimeout(() => botMove(i), delay);
 }
 
 function doPlay(i, combo) {
@@ -162,33 +183,19 @@ function endGame(reason, instant = false) {
   state.lastWinner = state.finishOrder[0];
   state.firstGame = false;
   state.finishOrder.forEach((p, place) => (players[p].points += PLACES[place].points));
-  say(reason);
-
   const winner = state.lastWinner;
-  const yourPlace = placeOf(0);
-  document.getElementById('resultTitle').textContent =
-    winner === 0 ? 'You win! 🎉' :
-    yourPlace > 0 ? `You placed ${PLACES[yourPlace].short} (${PLACES[yourPlace].vi})` :
-    `${players[winner].name} wins`;
-  document.getElementById('resultText').textContent = reason;
-
-  // Results table: this game's places plus running scores.
-  const order = instant ? [winner, ...[0, 1, 2, 3].filter(i => i !== winner)] : state.finishOrder;
-  document.getElementById('resultRows').innerHTML = order.map((i, place) => {
-    const placeText = instant && place > 0 ? '—' : `${PLACES[place].short} · ${PLACES[place].vi}`;
-    const gained = instant && place > 0 ? 0 : PLACES[place].points;
-    return `<tr${i === 0 ? ' class="me"' : ''}><td>${placeText}</td><td>${players[i].name}</td><td>+${gained}</td><td>${players[i].points}</td></tr>`;
-  }).join('');
-  document.getElementById('overlay').classList.add('show');
-  document.getElementById('againBtn').focus();
+  // Save the results in the game state; render() draws the popup on every screen.
+  const order = instant ? [winner, ...[0, 1, 2, 3].filter(i => i !== winner)] : [...state.finishOrder];
+  state.results = { reason, instant, order };
+  say(reason);
 }
 
 // =====================================================================
 // PART 9 — YOUR BUTTONS
 // =====================================================================
 function humanPlay() {
-  if (state.over || state.turn !== 0) return;
-  const cards = players[0].hand.filter(c => selected.has(c.value));
+  if (state.over || state.turn !== ME) return;
+  const cards = players[ME].hand.filter(c => selected.has(c.value));
   const combo = analyze(cards);
   if (!combo) { say('Those cards don’t make a valid combination. Try a single, pair, triple, four of a kind, straight, or consecutive pairs.'); return; }
   if (state.needThreeSpades && !cards.some(c => c.value === THREE_SPADES)) { say('The first play of the first game must include the 3♠.'); return; }
@@ -200,13 +207,30 @@ function humanPlay() {
     flyFrom[el.dataset.value] = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
   });
   selected.clear();
-  doPlay(0, combo);
+  if (Online.active && !Online.isHost) { Online.send({ type: 'play', cards: combo.cards.map(c => c.value) }); render(); }
+  else doPlay(ME, combo);
 }
 
 function humanPass() {
-  if (state.over || state.turn !== 0 || !state.table) return;
+  if (state.over || state.turn !== ME || !state.table) return;
   selected.clear();
-  doPass(0);
+  if (Online.active && !Online.isHost) { Online.send({ type: 'pass' }); render(); }
+  else doPass(ME);
+}
+
+// ONLINE (host only): a move arrived from a friend's phone. Check it like we
+// check our own moves, then play it.
+function onlineAction(seat, a) {
+  if (state.over || state.turn !== seat) return;
+  if (a.type === 'pass') { if (state.table) { clearTimeout(botTimer); doPass(seat); } return; }
+  if (a.type !== 'play' || !Array.isArray(a.cards)) return;
+  const cards = players[seat].hand.filter(c => a.cards.includes(c.value));
+  if (cards.length !== a.cards.length) return;
+  const combo = analyze(cards);
+  if (!combo || !beats(combo, state.table)) return;
+  if (state.needThreeSpades && !cards.some(c => c.value === THREE_SPADES)) return;
+  clearTimeout(botTimer);
+  doPlay(seat, combo);
 }
 
 function toggleCard(value) {
@@ -233,7 +257,7 @@ function cardHTML(c, extra = '') {
 // =====================================================================
 function animatePlay(container, play) {
   let start;
-  if (play.by !== 0) {
+  if (play.by !== ME) {
     const box = document.querySelector(`.opp[data-seat="${play.by}"]`).getBoundingClientRect();
     start = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
   } else {
@@ -242,7 +266,7 @@ function animatePlay(container, play) {
   }
   [...container.children].forEach((el, k) => {
     const end = el.getBoundingClientRect();
-    const from = (play.by === 0 && flyFrom[play.cards[k].value]) || start;
+    const from = (play.by === ME && flyFrom[play.cards[k].value]) || start;
     el.style.setProperty('--dx', `${from.x - (end.left + end.width / 2)}px`);
     el.style.setProperty('--dy', `${from.y - (end.top + end.height / 2)}px`);
     el.style.setProperty('--rot', `${(Math.random() * 30 - 15).toFixed(0)}deg`);
@@ -259,14 +283,17 @@ const pts = n => `${n} pt${n === 1 ? '' : 's'}`;
 
 function render() {
   // Opponents
-  document.getElementById('opponents').innerHTML = [1, 2, 3].map(i => {
+  // Opponents, in turn order starting after you
+  document.getElementById('opponents').innerHTML = [1, 2, 3].map(k => {
+    const i = (ME + k) % 4;
     const p = players[i];
     const active = state.turn === i && !state.over;
     const place = placeOf(i);
-    const status = place >= 0 ? `${PLACES[place].short} · ${PLACES[place].vi}` : p.passed ? 'Passed' : active ? 'Thinking<span class="dots" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span>' : '';
-    const spoken = `${p.name}: ${place >= 0 ? 'finished ' + PLACES[place].short : p.hand.length + ' cards'}${p.passed && place < 0 ? ', passed' : ''}${active ? ', their turn' : ''}, ${pts(p.points)}`;
+    const away = Online.active && !p.bot && !Online.isPresent(p.uid);
+    const status = place >= 0 ? `${PLACES[place].short} · ${PLACES[place].vi}` : p.passed ? 'Passed' : active ? 'Thinking<span class="dots" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span>' : away ? 'Offline' : '';
+    const spoken = `${esc(p.name)}: ${place >= 0 ? 'finished ' + PLACES[place].short : p.hand.length + ' cards'}${p.passed && place < 0 ? ', passed' : ''}${active ? ', their turn' : ''}${away ? ', offline' : ''}, ${pts(p.points)}`;
     return `<div data-seat="${i}" class="opp${active ? ' active' : ''}${place >= 0 ? ' done' : ''}" role="group" aria-label="${spoken}">
-      <div class="name">${p.name}</div>
+      <div class="name">${esc(p.name)}</div>
       <div><span class="back"></span><span class="count">${p.hand.length}</span></div>
       <div class="state">${status}</div>
       <div class="pts">${pts(p.points)}</div>
@@ -287,17 +314,17 @@ function render() {
     : 'Table is clear — new round';
 
   // Status line
-  const yourTurn = state.turn === 0 && !state.over;
+  const yourTurn = state.turn === ME && !state.over;
   let msg = state.message;
   if (yourTurn) msg += t ? ' Your turn: beat it or pass.' : ' Your turn: lead with anything.';
   document.getElementById('status').textContent = msg;
 
   // Your hand — each card is a real <button> so it works with keyboards and screen readers.
   const focusedValue = document.activeElement && document.activeElement.dataset.value;
-  const hand = players[0].hand;
-  const myPlace = placeOf(0);
+  const hand = players[ME].hand;
+  const myPlace = placeOf(ME);
   document.getElementById('hand').innerHTML = myPlace >= 0 && !state.over
-    ? `<p class="out">You finished ${PLACES[myPlace].short} (${PLACES[myPlace].vi})! Watching the bots play for the remaining places…</p>`
+    ? `<p class="out">You finished ${PLACES[myPlace].short} (${PLACES[myPlace].vi})! Watching the others play for the remaining places…</p>`
     : hand.map(c => {
         const on = selected.has(c.value);
         return `<button class="card${c.suit >= 2 ? ' red' : ''}" data-value="${c.value}" aria-pressed="${on}" aria-label="${cardSpeech(c)}">
@@ -310,10 +337,43 @@ function render() {
 
   document.getElementById('you').classList.toggle('active', yourTurn);
   document.getElementById('youTitle').textContent = `Your hand (${hand.length})`;
-  document.getElementById('youWins').textContent = pts(players[0].points);
+  document.getElementById('youWins').textContent = pts(players[ME].points);
   document.getElementById('playBtn').disabled = !yourTurn || selected.size === 0;
   document.getElementById('passBtn').disabled = !yourTurn || !t;
   document.getElementById('clearBtn').disabled = selected.size === 0;
+
+  renderResults();
+  Online.changed(); // online host: send the new state to everyone (does nothing offline)
+}
+
+// The end-of-game popup, drawn from state.results so it looks right on every screen.
+function renderResults() {
+  const overlay = document.getElementById('overlay');
+  const r = state.over && state.results;
+  if (!r) { overlay.classList.remove('show'); return; }
+  const winner = r.order[0];
+  const myPlace = r.instant ? (winner === ME ? 0 : -1) : r.order.indexOf(ME);
+  document.getElementById('resultTitle').textContent =
+    winner === ME ? 'You win! 🎉' :
+    myPlace > 0 ? `You placed ${PLACES[myPlace].short} (${PLACES[myPlace].vi})` :
+    `${players[winner].name} wins`;
+  document.getElementById('resultText').textContent = r.reason;
+  document.getElementById('resultRows').innerHTML = r.order.map((i, place) => {
+    const placeText = r.instant && place > 0 ? '—' : `${PLACES[place].short} · ${PLACES[place].vi}`;
+    const gained = r.instant && place > 0 ? 0 : PLACES[place].points;
+    return `<tr${i === ME ? ' class="me"' : ''}><td>${placeText}</td><td>${esc(players[i].name)}</td><td>+${gained}</td><td>${players[i].points}</td></tr>`;
+  }).join('');
+  const again = document.getElementById('againBtn');
+  const guest = Online.active && !Online.isHost;
+  again.disabled = guest;
+  again.textContent = guest ? 'Waiting for the host to deal…' : 'Play again';
+  overlay.classList.add('show');
+  if (resultsShownFor !== state.gameNo) { resultsShownFor = state.gameNo; again.focus(); }
+}
+
+// Names typed by people online could contain < or & — show them as plain text.
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
 // =====================================================================
@@ -327,10 +387,67 @@ document.getElementById('playBtn').addEventListener('click', humanPlay);
 document.getElementById('passBtn').addEventListener('click', humanPass);
 document.getElementById('clearBtn').addEventListener('click', () => { selected.clear(); render(); });
 document.getElementById('newGameBtn').addEventListener('click', startGame);
-document.getElementById('againBtn').addEventListener('click', startGame);
+document.getElementById('againBtn').addEventListener('click', () => { if (!Online.active || Online.isHost) startGame(); });
 const rules = document.getElementById('rules');
 document.getElementById('rulesBtn').addEventListener('click', () => rules.showModal());
 document.getElementById('closeRules').addEventListener('click', () => rules.close());
 rules.addEventListener('click', e => { if (e.target === rules) rules.close(); }); // tap outside to close
 
-startGame();
+// =====================================================================
+// PART 12 — ONLINE PLAY (see js/online.js for how rooms work)
+// These are the pieces the online system needs from this game.
+// =====================================================================
+function onlineScreen() {
+  ME = Online.me;
+  const guest = !Online.isHost;
+  document.getElementById('newGameBtn').hidden = guest;            // only the host deals
+  document.querySelector('label.diff').hidden = guest;             // host picks bot level
+}
+
+Online.init({
+  id: 'thirteen', title: 'Tiến Lên', seatCount: 4,
+
+  // HOST: seats from the lobby become players; empty seats become bots.
+  setupPlayers(seats) {
+    onlineScreen();
+    seats.forEach((s, i) => Object.assign(players[i], s
+      ? { name: s.name, uid: s.uid, bot: false }
+      : { name: BOT_NAMES[i], uid: null, bot: true }));
+  },
+  start: startGame,
+
+  // HOST: what to send. Everyone sees `public`; each person gets only their own hand.
+  snapshot() {
+    return {
+      public: { state, players: players.map(p => ({ name: p.name, uid: p.uid, bot: p.bot, passed: p.passed, finished: p.finished, points: p.points, count: p.hand.length })) },
+      hands: Object.fromEntries(players.filter((p, i) => p.uid && i !== ME).map(p => [p.uid, p.hand])),
+      full: { state, players, playCounter }
+    };
+  },
+
+  // GUEST: draw what the host sent.
+  apply(pub, myHand) {
+    onlineScreen();
+    Object.assign(state, pub.state);
+    pub.players.forEach((q, i) => {
+      Object.assign(players[i], q);
+      players[i].hand = i === ME ? myHand : Array(q.count).fill(null);
+    });
+    const have = new Set(myHand.map(c => c.value));
+    [...selected].forEach(v => { if (!have.has(v)) selected.delete(v); });
+    render();
+  },
+
+  // HOST after a reload: put everything back and carry on.
+  restore(full) {
+    onlineScreen();
+    Object.assign(state, full.state);
+    full.players.forEach((q, i) => Object.assign(players[i], q));
+    playCounter = full.playCounter;
+    render();
+    armBot();
+  },
+
+  action: onlineAction,
+  onPresence() { render(); if (Online.isHost) armBot(); }
+}).then(online => { if (!online) startGame(); });

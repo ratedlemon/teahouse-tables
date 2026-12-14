@@ -16,6 +16,7 @@
   rules.js               = Landlord rules
   bots.js                = computer opponents
   game.js                = turns, buttons, drawing the screen
+  ../../js/online.js     = Play with friends (shared by every game)
   The <script> tags at the bottom load them IN ORDER: each file uses things
   from the files loaded before it.
 -->
@@ -145,6 +146,8 @@
 </dialog>
 
 <script src="../../js/cards.js"></script>
+<script src="../../js/firebase-config.js"></script>
+<script src="../../js/online.js"></script>
 <script src="rules.js"></script>
 <script src="bots.js"></script>
 <script src="game.js"></script>

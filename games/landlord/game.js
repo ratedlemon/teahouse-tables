@@ -6,11 +6,15 @@
 // =====================================================================
 // PART 1 — GAME STATE
 // =====================================================================
+const BOT_NAMES = ['Bot Lan', 'Bot Ming', 'Bot Mei'];
 const players = [
   { name: 'You',      bot: false },
   { name: 'Bot Ming', bot: true },
   { name: 'Bot Mei',  bot: true },
-].map(p => ({ ...p, hand: [], note: '', plays: 0, points: 0 }));
+].map(p => ({ ...p, uid: null, hand: [], note: '', plays: 0, points: 0 }));
+
+// ME = which seat is "you" on this screen (always 0 when playing alone).
+let ME = 0;
 // note  – what they just did, shown under their name ("Pass", "Bid 2")
 // plays – how many times they've played cards this game (for the "spring" bonus)
 
@@ -27,12 +31,17 @@ const state = {
   lastPlayer: null,
   passesInRow: 0,    // two passes in a row = new round
   multiplier: 1,     // doubles for every bomb, the rocket and a spring
+  results: null,     // filled in when a game ends, so every screen can show them
+  gameNo: 0,
   message: ''
 };
 const selected = new Set();
 let botTimer = null;
-let playCounter = 0, shownPlayId = null, flyFrom = {};
-const verb = (i, you, them) => (i === 0 ? you : them);
+let playCounter = 0, shownPlayId = null, flyFrom = {}, resultsShownFor = null;
+const verb = (i, you, them) => (!Online.active && i === 0 ? you : them);
+// Bots always play themselves; online, the host also covers for anyone who lost connection.
+const actsAsBot = i => players[i].bot ||
+  (Online.active && Online.isHost && i !== ME && !Online.isPresent(players[i].uid));
 const isTeammate = (a, b) => a !== b && a !== state.landlord && b !== state.landlord;
 const roleOf = i => (state.landlord === null ? '' : i === state.landlord ? 'landlord' : 'farmer');
 
@@ -41,7 +50,8 @@ const roleOf = i => (state.landlord === null ? '' : i === state.landlord ? 'land
 // =====================================================================
 function startGame() {
   clearTimeout(botTimer);
-  document.getElementById('overlay').classList.remove('show');
+  state.results = null;
+  state.gameNo++;
   const deck = shuffle(newDeckWithJokers());
   players.forEach((p, i) => {
     p.hand = deck.slice(i * 17, i * 17 + 17).sort(byValue);
@@ -96,10 +106,17 @@ function finishBidding() {
 function nextTurn() {
   if (state.phase === 'over') return;
   render();
-  if (players[state.turn].bot) {
-    const delay = LL_THINK_MS.min + Math.random() * (LL_THINK_MS.max - LL_THINK_MS.min);
-    botTimer = setTimeout(() => botAct(state.turn), delay);
-  }
+  armBot();
+}
+
+// If it's a bot's turn, start its "thinking" timer. (Online, only the host runs bots.)
+function armBot() {
+  clearTimeout(botTimer);
+  if (state.phase === 'over' || (Online.active && !Online.isHost)) return;
+  const i = state.turn;
+  if (!actsAsBot(i)) return;
+  const delay = LL_THINK_MS.min + Math.random() * (LL_THINK_MS.max - LL_THINK_MS.min);
+  botTimer = setTimeout(() => botAct(i), delay);
 }
 
 function brain() {
@@ -187,31 +204,25 @@ function endGame(winner) {
     j === L ? (landlordWins ? 2 * score : -2 * score) : (landlordWins ? -score : score));
   change.forEach((c, j) => (players[j].points += c));
 
-  const youWon = change[0] > 0;
   const teamText = landlordWins ? `The Landlord (${players[L].name}) wins` : 'The farmers win';
+  // Save the results in the game state; render() draws the popup on every screen.
+  state.results = { change, L, score, spring, teamText };
   say(`${players[winner].name} played ${verb(winner, 'your', 'their')} last card. ${teamText}!`);
-
-  document.getElementById('resultTitle').textContent = youWon ? 'You win! 🎉' : 'You lose';
-  document.getElementById('resultText').textContent =
-    `${teamText}. Bid ${state.bid} × ${state.multiplier} = ${score} point${score > 1 ? 's' : ''}.${spring ? ' ' + spring : ''}`;
-  document.getElementById('resultRows').innerHTML = [0, 1, 2].map(j => `
-    <tr${j === 0 ? ' class="me"' : ''}><td>${players[j].name}</td><td>${j === L ? 'Landlord' : 'Farmer'}</td>
-    <td>${change[j] > 0 ? '+' : ''}${change[j]}</td><td>${players[j].points}</td></tr>`).join('');
-  document.getElementById('overlay').classList.add('show');
-  document.getElementById('againBtn').focus();
 }
 
 // =====================================================================
 // PART 5 — YOUR BUTTONS
 // =====================================================================
 function humanBid(amount) {
-  if (state.phase !== 'bidding' || state.turn !== 0) return;
-  doBid(0, amount);
+  if (state.phase !== 'bidding' || state.turn !== ME) return;
+  if (amount > 0 && amount <= state.bid) return;
+  if (Online.active && !Online.isHost) { Online.send({ type: 'bid', amount }); return; }
+  doBid(ME, amount);
 }
 
 function humanPlay() {
-  if (state.phase !== 'playing' || state.turn !== 0) return;
-  const cards = players[0].hand.filter(c => selected.has(c.value));
+  if (state.phase !== 'playing' || state.turn !== ME) return;
+  const cards = players[ME].hand.filter(c => selected.has(c.value));
   const combo = analyzeLL(cards);
   if (!combo) { say('Those cards don’t make a valid combination. Tap Rules to see what you can play, or Hint for a suggestion.'); return; }
   if (!beatsLL(combo, state.table)) { say(`That doesn’t beat ${describeLL(state.table)}.`); return; }
@@ -221,27 +232,49 @@ function humanPlay() {
     flyFrom[el.dataset.value] = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
   });
   selected.clear();
-  doPlay(0, combo);
+  if (Online.active && !Online.isHost) { Online.send({ type: 'play', cards: combo.cards.map(c => c.value) }); render(); }
+  else doPlay(ME, combo);
 }
 
 function humanPass() {
-  if (state.phase !== 'playing' || state.turn !== 0 || !state.table) return;
+  if (state.phase !== 'playing' || state.turn !== ME || !state.table) return;
   selected.clear();
-  doPass(0);
+  if (Online.active && !Online.isHost) { Online.send({ type: 'pass' }); render(); }
+  else doPass(ME);
+}
+
+// ONLINE (host only): a move arrived from a friend's phone. Check it, then do it.
+function onlineAction(seat, a) {
+  if (state.turn !== seat) return;
+  if (state.phase === 'bidding' && a.type === 'bid') {
+    const n = Number(a.amount);
+    if (![0, 1, 2, 3].includes(n) || (n > 0 && n <= state.bid)) return;
+    clearTimeout(botTimer); doBid(seat, n); return;
+  }
+  if (state.phase !== 'playing') return;
+  if (a.type === 'pass') { if (state.table) { clearTimeout(botTimer); doPass(seat); } return; }
+  if (a.type !== 'play' || !Array.isArray(a.cards)) return;
+  const cards = players[seat].hand.filter(c => a.cards.includes(c.value));
+  if (cards.length !== a.cards.length) return;
+  const combo = analyzeLL(cards);
+  if (!combo || !beatsLL(combo, state.table)) return;
+  clearTimeout(botTimer);
+  doPlay(seat, combo);
 }
 
 // Hint: ask the Medium bot what it would play from your hand, and select those cards.
 function humanHint() {
-  if (state.phase !== 'playing' || state.turn !== 0) return;
-  const moves = legalMovesLL(players[0].hand, state.table);
+  if (state.phase !== 'playing' || state.turn !== ME) return;
+  const moves = legalMovesLL(players[ME].hand, state.table);
   selected.clear();
   if (!moves.length) { say('Nothing in your hand beats that — you’ll have to pass.'); return; }
-  const info = infoFor(0);
+  const info = infoFor(ME);
   let pick = LL_BOTS.medium.play(moves, info);
   if (!pick && info.partnerOnTable) { say('Your teammate is winning this round — passing is a good idea.'); return; }
   if (!pick) pick = moves.filter(m => !isBigPlay(m)).sort((a, b) => a.key - b.key)[0] || moves[0];
   pick.cards.forEach(c => selected.add(c.value));
-  say(`Hint: ${describeLL(pick)}.`);
+  hintNote = `Hint: ${describeLL(pick)}.`;
+  render();
 }
 
 function toggleCard(value) {
@@ -253,7 +286,8 @@ function toggleCard(value) {
 // =====================================================================
 // PART 6 — DRAWING THE SCREEN
 // =====================================================================
-function say(text) { state.message = text; render(); }
+function say(text) { state.message = text; hintNote = ''; render(); }
+let hintNote = ''; // shown only on your screen
 
 function cardHTML(c, extra = '') {
   const f = cardFace(c);
@@ -267,13 +301,15 @@ function render() {
   const bidding = state.phase === 'bidding', over = state.phase === 'over';
 
   // Opponents
-  document.getElementById('opponents').innerHTML = [1, 2].map(i => {
+  document.getElementById('opponents').innerHTML = [1, 2].map(k => {
+    const i = (ME + k) % 3;
     const p = players[i];
     const active = state.turn === i && !over;
-    const status = active ? 'Thinking<span class="dots" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span>' : p.note;
-    const spoken = `${p.name}${roleOf(i) ? ', ' + roleOf(i) : ''}: ${p.hand.length} cards${p.note ? ', ' + p.note : ''}${active ? ', their turn' : ''}, ${p.points} points`;
+    const away = Online.active && !p.bot && !Online.isPresent(p.uid);
+    const status = active ? 'Thinking<span class="dots" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span>' : p.note || (away ? 'Offline' : '');
+    const spoken = `${esc(p.name)}${roleOf(i) ? ', ' + roleOf(i) : ''}: ${p.hand.length} cards${p.note ? ', ' + p.note : ''}${active ? ', their turn' : ''}${away ? ', offline' : ''}, ${p.points} points`;
     return `<div data-seat="${i}" class="opp${active ? ' active' : ''}" role="group" aria-label="${spoken}">
-      <div class="name">${p.name}</div>
+      <div class="name">${esc(p.name)}</div>
       ${badge(i)}
       <div><span class="back"></span><span class="count">${p.hand.length}</span></div>
       <div class="state">${status}</div>
@@ -283,7 +319,7 @@ function render() {
 
   // Landlord's 3 cards: hidden while bidding, shown face-up after.
   document.getElementById('kitty').innerHTML = bidding
-    ? state.kitty.map(backHTML).join('')
+    ? [0, 1, 2].map(backHTML).join('')
     : state.kitty.map(c => cardHTML(c, 'small')).join('');
   document.getElementById('kittyLabel').textContent = bidding ? 'Landlord’s 3 cards' : 'Landlord’s cards';
   document.getElementById('stakes').textContent = state.bid
@@ -302,15 +338,15 @@ function render() {
     : t ? `${players[t.by].name} played ${LL_LABEL[t.type]}` : over ? '' : 'Table is clear — new round';
 
   // Status line
-  const yourTurn = state.turn === 0 && !over;
-  let msg = state.message;
+  const yourTurn = state.turn === ME && !over;
+  let msg = hintNote || state.message;
   if (yourTurn && bidding) msg += ` Your bid: the current bid is ${state.bid || 'none'}.`;
   else if (yourTurn) msg += t ? ' Your turn: beat it or pass.' : ' Your turn: lead with anything.';
   document.getElementById('status').textContent = msg;
 
   // Your hand
   const focusedValue = document.activeElement && document.activeElement.dataset.value;
-  const hand = players[0].hand;
+  const hand = players[ME].hand;
   document.getElementById('hand').innerHTML = hand.map(c => {
     const f = cardFace(c);
     return `<button class="card${f.red ? ' red' : ''}${isJoker(c) ? ' joker' : ''}" data-value="${c.value}" aria-pressed="${selected.has(c.value)}" aria-label="${cardSpeech(c)}">
@@ -321,8 +357,8 @@ function render() {
     if (again) again.focus();
   }
   document.getElementById('you').classList.toggle('active', yourTurn);
-  document.getElementById('youTitle').innerHTML = `Your hand (${hand.length}) ${badge(0)}`;
-  document.getElementById('youPts').textContent = `${players[0].points} pts`;
+  document.getElementById('youTitle').innerHTML = `Your hand (${hand.length}) ${badge(ME)}`;
+  document.getElementById('youPts').textContent = `${players[ME].points} pts`;
 
   // Buttons: bidding buttons while bidding, play buttons after.
   document.getElementById('bidControls').hidden = !bidding;
@@ -335,12 +371,40 @@ function render() {
   document.getElementById('passBtn').disabled = !yourTurn || bidding || !t;
   document.getElementById('hintBtn').disabled = !yourTurn || bidding;
   document.getElementById('clearBtn').disabled = selected.size === 0;
+
+  renderResults();
+  Online.changed(); // online host: send the new state to everyone (does nothing offline)
+}
+
+// The end-of-game popup, drawn from state.results so it looks right on every screen.
+function renderResults() {
+  const overlay = document.getElementById('overlay');
+  const r = state.phase === 'over' && state.results;
+  if (!r) { overlay.classList.remove('show'); return; }
+  const youWon = r.change[ME] > 0;
+  document.getElementById('resultTitle').textContent = youWon ? 'You win! 🎉' : 'You lose';
+  document.getElementById('resultText').textContent =
+    `${r.teamText}. Bid ${state.bid} × ${state.multiplier} = ${r.score} point${r.score > 1 ? 's' : ''}.${r.spring ? ' ' + r.spring : ''}`;
+  document.getElementById('resultRows').innerHTML = [0, 1, 2].map(j => `
+    <tr${j === ME ? ' class="me"' : ''}><td>${esc(players[j].name)}</td><td>${j === r.L ? 'Landlord' : 'Farmer'}</td>
+    <td>${r.change[j] > 0 ? '+' : ''}${r.change[j]}</td><td>${players[j].points}</td></tr>`).join('');
+  const again = document.getElementById('againBtn');
+  const guest = Online.active && !Online.isHost;
+  again.disabled = guest;
+  again.textContent = guest ? 'Waiting for the host to deal…' : 'Play again';
+  overlay.classList.add('show');
+  if (resultsShownFor !== state.gameNo) { resultsShownFor = state.gameNo; again.focus(); }
+}
+
+// Names typed by people online could contain < or & — show them as plain text.
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
 // Cards fly from the player to the table (same idea as Tiến Lên).
 function animatePlay(container, play) {
   let start;
-  if (play.by !== 0) {
+  if (play.by !== ME) {
     const box = document.querySelector(`.opp[data-seat="${play.by}"]`).getBoundingClientRect();
     start = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
   } else {
@@ -349,7 +413,7 @@ function animatePlay(container, play) {
   }
   [...container.children].forEach((el, k) => {
     const end = el.getBoundingClientRect();
-    const from = (play.by === 0 && flyFrom[play.cards[k].value]) || start;
+    const from = (play.by === ME && flyFrom[play.cards[k].value]) || start;
     el.style.setProperty('--dx', `${from.x - (end.left + end.width / 2)}px`);
     el.style.setProperty('--dy', `${from.y - (end.top + end.height / 2)}px`);
     el.style.setProperty('--rot', `${(Math.random() * 30 - 15).toFixed(0)}deg`);
@@ -374,10 +438,59 @@ document.getElementById('passBtn').addEventListener('click', humanPass);
 document.getElementById('hintBtn').addEventListener('click', humanHint);
 document.getElementById('clearBtn').addEventListener('click', () => { selected.clear(); render(); });
 document.getElementById('newGameBtn').addEventListener('click', startGame);
-document.getElementById('againBtn').addEventListener('click', startGame);
+document.getElementById('againBtn').addEventListener('click', () => { if (!Online.active || Online.isHost) startGame(); });
 const rules = document.getElementById('rules');
 document.getElementById('rulesBtn').addEventListener('click', () => rules.showModal());
 document.getElementById('closeRules').addEventListener('click', () => rules.close());
 rules.addEventListener('click', e => { if (e.target === rules) rules.close(); });
 
-startGame();
+// =====================================================================
+// PART 8 — ONLINE PLAY (see js/online.js for how rooms work)
+// =====================================================================
+function onlineScreen() {
+  ME = Online.me;
+  const guest = !Online.isHost;
+  document.getElementById('newGameBtn').hidden = guest;
+  document.querySelector('label.diff').hidden = guest;
+}
+
+Online.init({
+  id: 'landlord', title: 'Landlord', seatCount: 3,
+  setupPlayers(seats) {
+    onlineScreen();
+    seats.forEach((s, i) => Object.assign(players[i], s
+      ? { name: s.name, uid: s.uid, bot: false }
+      : { name: BOT_NAMES[i], uid: null, bot: true }));
+  },
+  start: startGame,
+  snapshot() {
+    // The landlord's 3 cards stay secret until bidding is over.
+    const shared = { ...state, kitty: state.phase === 'bidding' ? [] : state.kitty };
+    return {
+      public: { state: shared, players: players.map(p => ({ name: p.name, uid: p.uid, bot: p.bot, note: p.note, plays: p.plays, points: p.points, count: p.hand.length })) },
+      hands: Object.fromEntries(players.filter((p, i) => p.uid && i !== ME).map(p => [p.uid, p.hand])),
+      full: { state, players, playCounter }
+    };
+  },
+  apply(pub, myHand) {
+    onlineScreen();
+    Object.assign(state, pub.state);
+    pub.players.forEach((q, i) => {
+      Object.assign(players[i], q);
+      players[i].hand = i === ME ? myHand : Array(q.count).fill(null);
+    });
+    const have = new Set(myHand.map(c => c.value));
+    [...selected].forEach(v => { if (!have.has(v)) selected.delete(v); });
+    render();
+  },
+  restore(full) {
+    onlineScreen();
+    Object.assign(state, full.state);
+    full.players.forEach((q, i) => Object.assign(players[i], q));
+    playCounter = full.playCounter;
+    render();
+    armBot();
+  },
+  action: onlineAction,
+  onPresence() { render(); if (Online.isHost) armBot(); }
+}).then(online => { if (!online) startGame(); });

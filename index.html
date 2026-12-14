@@ -72,6 +72,8 @@
   .game h2 { margin: 0; font-size: 1.35rem; color: #fff4e0; }
   .game p { margin: 0; color: #e8d3bd; flex: 1; }
   .game .meta { font-size: .85rem; color: #cbb39b; }
+  .game .play { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .game .btn.friends { background: #1f6b55; color: #fff; }
   .game .btn { margin-top: 8px; text-align: center; text-decoration: none; display: flex; align-items: center; justify-content: center; }
   .game.soon { opacity: .75; }
   .game.soon .btn { background: transparent; color: #e8d3bd; border: 1px dashed #8a6a52; cursor: default; }
@@ -109,7 +111,8 @@ document.getElementById('games').innerHTML = GAMES.map(g => `
     <p>${g.blurb}</p>
     <div class="meta">${g.players}</div>
     ${g.ready
-      ? `<a class="btn primary" href="${g.href}">Play ${g.name}</a>`
+      ? `<div class="play"><a class="btn primary" href="${g.href}" aria-label="Play ${g.name} against bots">Play vs bots</a>
+         <a class="btn friends" href="${g.href}?online=1" aria-label="Play ${g.name} with friends">Play with friends</a></div>`
       : `<span class="btn" aria-disabled="true">Coming soon</span>`}
   </article>`).join('');
 }

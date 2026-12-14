@@ -66,4 +66,6 @@ const BOT_BRAINS = {
     return options[0];
   }
 };
-const BOT_DELAY_MS = 900; // pause so you can see what each bot does
+// How long a bot "thinks" before playing, in milliseconds (1000 ms = 1 second).
+// Each turn picks a random time between min and max, so bots feel less robotic.
+const BOT_THINK_MS = { min: 1100, max: 2400 };

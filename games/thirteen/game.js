@@ -33,6 +33,9 @@ const state = {
   message: ''
 };
 const selected = new Set(); // values of the cards you've tapped
+let playCounter = 0;        // goes up by 1 with every play, so we know when to animate
+let shownPlayId = null;     // which play the table is currently showing
+let flyFrom = {};           // where each of YOUR played cards started, for the animation
 let botTimer = null;
 const verb = (i, you, them) => (i === 0 ? you : them); // "You have" vs "Bot An has"
 const placeOf = i => state.finishOrder.indexOf(i);       // -1 if not finished yet
@@ -80,7 +83,8 @@ function nextTurn() {
   render();
   if (players[state.turn].bot) {
     // Bots play faster once you're out, so you aren't waiting long for the result.
-    const delay = players[0].finished ? BOT_DELAY_MS / 3 : BOT_DELAY_MS;
+    let delay = BOT_THINK_MS.min + Math.random() * (BOT_THINK_MS.max - BOT_THINK_MS.min);
+    if (players[0].finished) delay /= 3;
     botTimer = setTimeout(() => botMove(state.turn), delay);
   }
 }
@@ -90,7 +94,7 @@ function doPlay(i, combo) {
   const played = new Set(combo.cards.map(c => c.value));
   p.hand = p.hand.filter(c => !played.has(c.value));
   const chop = isChop(combo, state.table);
-  state.table = { ...combo, by: i };
+  state.table = { ...combo, by: i, chop, id: ++playCounter };
   state.lastPlayer = i;
   state.needThreeSpades = false;
   let msg = `${chop ? 'Chặt! ' : ''}${p.name} played ${describe(combo)}.`;
@@ -189,6 +193,12 @@ function humanPlay() {
   if (!combo) { say('Those cards don’t make a valid combination. Try a single, pair, triple, four of a kind, straight, or consecutive pairs.'); return; }
   if (state.needThreeSpades && !cards.some(c => c.value === THREE_SPADES)) { say('The first play of the first game must include the 3♠.'); return; }
   if (!beats(combo, state.table)) { say(`That doesn’t beat ${describe(state.table)}.`); return; }
+  // Remember where each selected card sits on screen, so it can fly from there.
+  flyFrom = {};
+  document.querySelectorAll('#hand .card[aria-pressed="true"]').forEach(el => {
+    const r = el.getBoundingClientRect();
+    flyFrom[el.dataset.value] = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  });
   selected.clear();
   doPlay(0, combo);
 }
@@ -216,6 +226,35 @@ function cardHTML(c, extra = '') {
   return `<span class="card${red} ${extra}" aria-hidden="true"><span class="r">${RANKS[c.rank]}</span><span class="s">${SUITS[c.suit]}</span></span>`;
 }
 
+// =====================================================================
+// ANIMATION — cards fly from the player to the table.
+// We measure where each card ENDS (on the table) and where it STARTS
+// (your hand, or the bot's box), then CSS slides it between the two.
+// =====================================================================
+function animatePlay(container, play) {
+  let start;
+  if (play.by !== 0) {
+    const box = document.querySelector(`.opp[data-seat="${play.by}"]`).getBoundingClientRect();
+    start = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+  } else {
+    const hand = document.getElementById('hand').getBoundingClientRect();
+    start = { x: hand.left + hand.width / 2, y: hand.top + hand.height / 2 };
+  }
+  [...container.children].forEach((el, k) => {
+    const end = el.getBoundingClientRect();
+    const from = (play.by === 0 && flyFrom[play.cards[k].value]) || start;
+    el.style.setProperty('--dx', `${from.x - (end.left + end.width / 2)}px`);
+    el.style.setProperty('--dy', `${from.y - (end.top + end.height / 2)}px`);
+    el.style.setProperty('--rot', `${(Math.random() * 30 - 15).toFixed(0)}deg`);
+    el.style.animationDelay = `${k * 70}ms`;  // cards land one after another
+    el.classList.add('fly');
+  });
+  // A chop (chặt) gets a gold flash on the table.
+  const table = document.getElementById('table');
+  table.classList.remove('chop');
+  if (play.chop) { void table.offsetWidth; table.classList.add('chop'); }
+}
+
 const pts = n => `${n} pt${n === 1 ? '' : 's'}`;
 
 function render() {
@@ -224,9 +263,9 @@ function render() {
     const p = players[i];
     const active = state.turn === i && !state.over;
     const place = placeOf(i);
-    const status = place >= 0 ? `${PLACES[place].short} · ${PLACES[place].vi}` : p.passed ? 'Passed' : active ? 'Thinking…' : '';
+    const status = place >= 0 ? `${PLACES[place].short} · ${PLACES[place].vi}` : p.passed ? 'Passed' : active ? 'Thinking<span class="dots" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span>' : '';
     const spoken = `${p.name}: ${place >= 0 ? 'finished ' + PLACES[place].short : p.hand.length + ' cards'}${p.passed && place < 0 ? ', passed' : ''}${active ? ', their turn' : ''}, ${pts(p.points)}`;
-    return `<div class="opp${active ? ' active' : ''}${place >= 0 ? ' done' : ''}" role="group" aria-label="${spoken}">
+    return `<div data-seat="${i}" class="opp${active ? ' active' : ''}${place >= 0 ? ' done' : ''}" role="group" aria-label="${spoken}">
       <div class="name">${p.name}</div>
       <div><span class="back"></span><span class="count">${p.hand.length}</span></div>
       <div class="state">${status}</div>
@@ -236,7 +275,13 @@ function render() {
 
   // Table
   const t = state.table;
-  document.getElementById('tableCards').innerHTML = t ? t.cards.map(c => cardHTML(c, 'small')).join('') : '';
+  const tableCards = document.getElementById('tableCards');
+  if (!t) { tableCards.innerHTML = ''; shownPlayId = null; }
+  else if (t.id !== shownPlayId) {
+    shownPlayId = t.id;
+    tableCards.innerHTML = t.cards.map(c => cardHTML(c, 'small')).join('');
+    animatePlay(tableCards, t);
+  }
   document.getElementById('tableLabel').textContent = t
     ? `${players[t.by].name} played ${t.type === 'pairs' ? t.n / 2 + ' consecutive pairs' : TYPE_LABEL[t.type]}`
     : 'Table is clear — new round';

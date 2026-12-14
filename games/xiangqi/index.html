@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Xiangqi — Teahouse Tables</title>
+<meta name="claude:search" content="A playable Xiangqi (Chinese chess, 象棋, Cờ Tướng) game for phone and desktop browsers, part of the Teahouse Tables collection. You tap round wooden pieces on a drawn board with a river and palaces, playing against a computer opponent or a friend online. Also known as Chinese chess or elephant chess.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;800&display=swap" rel="stylesheet">
+<!-- Only the Chinese characters the pieces and board use, so the font stays tiny -->
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700&text=%E5%B8%A5%E4%BB%95%E7%9B%B8%E5%82%8C%E4%BF%A5%E7%82%AE%E5%85%B5%E5%B0%87%E5%A3%AB%E8%B1%A1%E9%A6%AC%E8%BB%8A%E7%A0%B2%E5%8D%92%E6%A5%9A%E6%B2%B3%E6%BC%A2%E7%95%8C&display=swap" rel="stylesheet">
+<!--
+  HOW THIS GAME IS ORGANIZED
+  This page (index.html) = what is ON the screen
+  style.css              = the look of this game (board, pieces)
+  rules.js               = how every piece moves, check and checkmate
+  bots.js                = computer opponents
+  game.js                = turns, tapping pieces, drawing the board
+  ../../js/online.js     = Play with friends (shared by every game)
+-->
+<link rel="stylesheet" href="../../css/common.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ===================== HEADER ===================== -->
+<header>
+  <a class="home" href="../../index.html" aria-label="Back to Teahouse Tables menu">← Menu</a>
+  <h1>Xiangqi <small>Cờ Tướng · 象棋</small></h1>
+  <label class="diff">Bot
+    <select id="difficulty" aria-label="Bot difficulty">
+      <option value="easy">Easy</option>
+      <option value="medium" selected>Medium</option>
+      <option value="hard" disabled>Hard (soon)</option>
+    </select>
+  </label>
+  <button class="btn" id="rulesBtn">Rules</button>
+  <button class="btn" id="newGameBtn">New game</button>
+</header>
+
+<main>
+  <div class="bar" id="oppBar"></div>
+
+  <!-- ===================== THE BOARD ===================== -->
+  <!-- The lines are drawn with SVG; the 90 points on top are buttons you tap. -->
+  <div id="board">
+    <svg viewBox="0 0 8 9" aria-hidden="true">
+      <!-- 10 lines across -->
+      <line x1="0" y1="0" x2="8" y2="0"/><line x1="0" y1="1" x2="8" y2="1"/><line x1="0" y1="2" x2="8" y2="2"/>
+      <line x1="0" y1="3" x2="8" y2="3"/><line x1="0" y1="4" x2="8" y2="4"/><line x1="0" y1="5" x2="8" y2="5"/>
+      <line x1="0" y1="6" x2="8" y2="6"/><line x1="0" y1="7" x2="8" y2="7"/><line x1="0" y1="8" x2="8" y2="8"/>
+      <line x1="0" y1="9" x2="8" y2="9"/>
+      <!-- 9 lines down: the edges go all the way, the middle ones stop at the river -->
+      <line x1="0" y1="0" x2="0" y2="9"/><line x1="8" y1="0" x2="8" y2="9"/>
+      <path d="M1 0V4M2 0V4M3 0V4M4 0V4M5 0V4M6 0V4M7 0V4 M1 5V9M2 5V9M3 5V9M4 5V9M5 5V9M6 5V9M7 5V9"/>
+      <!-- The two palaces (the X shapes) -->
+      <path d="M3 0L5 2M5 0L3 2 M3 7L5 9M5 7L3 9"/>
+      <!-- The river: 楚河 (Chu River) and 漢界 (Han Border) -->
+      <text x="1.5" y="4.68" text-anchor="middle">楚 河</text>
+      <text x="6.5" y="4.68" text-anchor="middle">漢 界</text>
+    </svg>
+    <div id="points" role="grid" aria-label="Xiangqi board. Use arrow keys to move around, Enter to select."></div>
+  </div>
+
+  <div class="bar" id="meBar"></div>
+  <p id="status" aria-live="polite"></p>
+  <div class="controls">
+    <button class="btn" id="undoBtn">Undo</button>
+    <button class="btn" id="labelsBtn">Show ABC</button>
+    <button class="btn" id="resignBtn">Resign</button>
+  </div>
+</main>
+
+<!-- ===================== END-OF-GAME POPUP ===================== -->
+<div id="overlay" role="dialog" aria-modal="true" aria-labelledby="resultTitle">
+  <div class="panel">
+    <h2 id="resultTitle"></h2>
+    <p id="resultText"></p>
+    <table>
+      <thead><tr><th>Player</th><th>Wins</th><th>Draws</th></tr></thead>
+      <tbody id="resultRows"></tbody>
+    </table>
+    <button class="btn primary" id="againBtn">Play again</button>
+  </div>
+</div>
+
+<!-- ===================== RULES SCREEN ===================== -->
+<dialog id="rules" aria-labelledby="rulesTitle">
+  <div class="rules-head">
+    <h2 id="rulesTitle">How to play Xiangqi</h2>
+    <button class="btn" id="closeRules">Close</button>
+  </div>
+  <div class="rules-body">
+    <h3>Goal</h3>
+    <p>Trap the other side’s <b>General</b> so it can’t escape being captured. That’s <b>checkmate (chiếu bí)</b>. Red moves first, then players take turns moving one piece. In this game you swap colors every new game.</p>
+
+    <h3>The board</h3>
+    <p>Pieces sit on the <b>points where lines cross</b>, not inside the squares. The <b>river</b> across the middle splits the two sides. Each side has a <b>palace</b>: the 3×3 area marked with an X.</p>
+
+    <h3>The pieces</h3>
+    <table class="piece-table">
+      <tr><th>Piece</th><th>Name</th><th>How it moves</th></tr>
+      <tr><td class="g"><span class="r">帥</span> 將</td><td>General<br>(Tướng)</td><td>One point up, down, left or right. Must stay inside its palace.</td></tr>
+      <tr><td class="g"><span class="r">仕</span> 士</td><td>Advisor<br>(Sĩ)</td><td>One point diagonally. Must stay inside its palace.</td></tr>
+      <tr><td class="g"><span class="r">相</span> 象</td><td>Elephant<br>(Tượng)</td><td>Exactly two points diagonally. It can’t cross the river, and it’s blocked if the point in between is taken.</td></tr>
+      <tr><td class="g"><span class="r">傌</span> 馬</td><td>Horse<br>(Mã)</td><td>One point straight, then one diagonally outward, an “L” like a chess knight. It’s blocked if the point right next to it in that direction is taken (its “leg”).</td></tr>
+      <tr><td class="g"><span class="r">俥</span> 車</td><td>Chariot<br>(Xe)</td><td>Any distance in a straight line, like a rook in chess. The strongest piece.</td></tr>
+      <tr><td class="g"><span class="r">炮</span> 砲</td><td>Cannon<br>(Pháo)</td><td>Moves like a chariot. To <b>capture</b>, it must jump over exactly one piece (any color) in between.</td></tr>
+      <tr><td class="g"><span class="r">兵</span> 卒</td><td>Soldier<br>(Tốt)</td><td>One point forward. Once across the river it can also move one point sideways. It never moves backward.</td></tr>
+    </table>
+    <p>Tap <b>Labels</b> to switch the pieces between Chinese characters and letters: G General, A Advisor, E Elephant, H Horse, R Chariot, C Cannon, S Soldier.</p>
+
+    <h3>Special rules</h3>
+    <ul>
+      <li><b>Flying general</b>: the two Generals may never face each other on the same line with nothing in between.</li>
+      <li>You can’t make a move that leaves your own General in check.</li>
+      <li>If you have <b>no legal moves</b> on your turn, you lose. Unlike Western chess, being stuck counts as a loss, not a draw.</li>
+    </ul>
+
+    <h3>Draws (hòa)</h3>
+    <p>To keep things simple, this game calls a draw when the same position appears three times, or after 60 moves each with no captures. Tournament rules on endless checking or chasing are more detailed than this.</p>
+
+    <h3>Playing</h3>
+    <p>Tap one of your pieces to see where it can go (dots; a ring means a capture), then tap where you want it to move. With a keyboard, use the arrow keys and Enter. Playing against the bot, <b>Undo</b> takes back your last move.</p>
+  </div>
+</dialog>
+
+<script src="../../js/firebase-config.js"></script>
+<script src="../../js/online.js"></script>
+<script src="rules.js"></script>
+<script src="bots.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

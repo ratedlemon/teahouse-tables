@@ -11,7 +11,7 @@ Classic card and board games from Vietnam and China, playable in any browser on 
 | Tiến Lên (Vietnamese Thirteen) | Bots (Easy, Medium) or online with up to 3 friends |
 | Landlord (Đấu Địa Chủ · 斗地主) | Bots (Easy, Medium) or online with up to 2 friends |
 | Madiao (Mã Điếu · 馬吊) | Coming soon |
-| Xiangqi (Cờ Tướng · 象棋) | Coming soon |
+| Xiangqi (Cờ Tướng · 象棋) | Bots (Easy, Medium) or online with a friend |
 
 ## How the files are organized
 
@@ -30,6 +30,7 @@ games/
     bots.js             Computer opponents (Easy, Medium)
     game.js             Turns, buttons and drawing the screen
   landlord/             Landlord — same five files as Tiến Lên
+  xiangqi/              Xiangqi (Chinese chess) — same five files, with a board instead of cards
 ```
 
 To add a game: make a new folder in `games/`, then add an entry to the `GAMES` list at the bottom of `index.html`.

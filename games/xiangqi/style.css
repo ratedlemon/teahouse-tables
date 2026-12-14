@@ -1,0 +1,92 @@
+/* ============================================================
+   XIANGQI — styles for this game's screen only
+   ============================================================ */
+/* Teahouse wood colors instead of card-table felt */
+:root { --felt: #4a2c1c; --felt-dark: #1f130c; --muted: #e8d3bd; --wood: #ecc98e; --line: #5b341f; }
+
+  header { display: flex; align-items: center; gap: 8px; padding: 10px 12px; flex-wrap: wrap; max-width: 960px; width: 100%; margin: 0 auto; }
+  .home { color: var(--ink); text-decoration: none; font-weight: 700; min-height: 44px; display: inline-flex; align-items: center; padding: 0 10px 0 2px; border-radius: 10px; }
+  .home:focus-visible { outline: 3px solid #8fd3ff; }
+  h1 { font-size: 1.25rem; margin: 0; flex: 1 1 auto; font-weight: 800; }
+  h1 small { display: block; font-size: .8rem; font-weight: 400; color: var(--muted); }
+  main { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0 12px 14px; max-width: 960px; width: 100%; margin: 0 auto; }
+
+/* ===================== PLAYER BARS ===================== */
+  .bar { width: 100%; max-width: 520px; }
+  .pbar { display: flex; align-items: center; gap: 8px; background: rgba(0,0,0,.28); border: 2px solid transparent; border-radius: 14px; padding: 6px 10px; min-height: 48px; }
+  .pbar.active { border-color: var(--gold); box-shadow: 0 0 0 4px rgba(255,207,74,.15); }
+  .pbar .dot { width: 14px; height: 14px; border-radius: 50%; flex: none; border: 2px solid #fff; }
+  .pbar .dot.red { background: #c1121f; } .pbar .dot.black { background: #111; }
+  .pbar .pname { font-weight: 700; }
+  .pbar .pside { color: var(--muted); font-size: .85rem; }
+  .pbar .caps { flex: 1; display: flex; flex-wrap: wrap; gap: 2px; justify-content: flex-end; }
+  .pbar .wins { font-size: .8rem; color: var(--muted); white-space: nowrap; }
+
+/* ===================== THE BOARD ===================== */
+  /* As big as fits: never wider than the screen, never taller than leaves room for the bars */
+  #board { --w: min(calc(100vw - 24px), 520px, calc((100dvh - 300px) * .9));
+           width: var(--w); aspect-ratio: 9 / 10; position: relative; flex: none;
+           background: var(--wood); border-radius: 10px; box-shadow: 0 6px 18px rgba(0,0,0,.45), inset 0 0 0 3px #c9a066; }
+  /* The lines run between the CENTERS of the outer points, so they're inset by half a point */
+  #board svg { position: absolute; left: calc(100% / 18); top: calc(100% / 20); width: calc(100% * 8 / 9); height: calc(100% * 9 / 10); overflow: visible; }
+  #board svg line, #board svg path { stroke: var(--line); stroke-width: 1.4; vector-effect: non-scaling-stroke; fill: none; }
+  #board svg text { fill: var(--line); font-family: "Noto Serif TC", serif; font-size: .5px; opacity: .75; }
+  #points { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(9, 1fr); grid-template-rows: repeat(10, 1fr); }
+  .pt { background: none; border: 0; padding: 0; margin: 0; position: relative; display: flex; align-items: center; justify-content: center; cursor: pointer; color: inherit; }
+  .pt:focus-visible { outline: 3px solid #1d70b8; outline-offset: -2px; border-radius: 50%; }
+
+/* Pieces: round wooden discs with a ring, like a real set */
+  .piece { width: 88%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #fffaf0, #f3e2bf 70%);
+           border: 2px solid currentColor; box-shadow: inset 0 0 0 3px #f8ebd0, inset 0 0 0 4.5px currentColor, 0 2px 3px rgba(0,0,0,.45);
+           display: flex; align-items: center; justify-content: center; line-height: 1;
+           font: 700 calc(var(--w) / 9 * .5) / 1 "Noto Serif TC", "Noto Serif SC", serif; pointer-events: none; }
+  .piece.red { color: #b3121f; }
+  .piece.black { color: #1a1a1a; }
+  .piece.en { font-family: "Be Vietnam Pro", system-ui, sans-serif; font-weight: 800; font-size: calc(var(--w) / 9 * .42); }
+  .piece.mini { width: 20px; font-size: 12px; border-width: 1px; box-shadow: none; }
+
+/* Selected piece, where it can go, the last move, and check */
+  .pt.sel .piece { transform: translateY(-3px) scale(1.06); box-shadow: inset 0 0 0 3px #f8ebd0, inset 0 0 0 4.5px currentColor, 0 0 0 3px var(--gold), 0 6px 8px rgba(0,0,0,.45); }
+  .pt.tgt::after { content: ''; position: absolute; width: 28%; aspect-ratio: 1; border-radius: 50%; background: rgba(31,107,85,.8); }
+  .pt.tgt.cap::after { width: 96%; background: none; border: 3px solid rgba(31,107,85,.95); }
+  .pt.last::before { content: ''; position: absolute; inset: 6%; border-radius: 50%; background: rgba(31,107,85,.22); }
+  .pt.check .piece { animation: check 1s ease-in-out infinite; }
+  @keyframes check { 50% { box-shadow: inset 0 0 0 3px #f8ebd0, inset 0 0 0 4.5px currentColor, 0 0 0 5px rgba(193,18,31,.75); } }
+  .piece.slide { animation: slide .35s cubic-bezier(.2,.8,.25,1) both; }
+  @keyframes slide { from { transform: translate(var(--dx), var(--dy)); } }
+
+  #status { margin: 0; min-height: 2.8em; text-align: center; font-weight: 600; max-width: 520px; }
+  .controls { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: 100%; max-width: 520px; }
+
+/* "Thinking..." dots */
+.dots i { display: inline-block; font-style: normal; animation: dot 1.2s infinite; }
+.dots i:nth-child(2) { animation-delay: .2s; }
+.dots i:nth-child(3) { animation-delay: .4s; }
+@keyframes dot { 0%, 60%, 100% { transform: none; opacity: .4; } 30% { transform: translateY(-3px); opacity: 1; } }
+
+/* ===================== POPUPS (results, rules) ===================== */
+  #overlay { position: fixed; inset: 0; background: rgba(0,0,0,.65); display: none; align-items: center; justify-content: center; padding: 20px; }
+  #overlay.show { display: flex; }
+  .panel { background: #fffdf6; color: #111; border-radius: 18px; padding: 22px; width: 100%; max-width: 360px; text-align: center; }
+  .panel h2 { margin: 0 0 8px; font-size: 1.6rem; }
+  .panel p { margin: 0 0 12px; }
+  .panel table { width: 100%; border-collapse: collapse; margin: 0 0 16px; font-size: .95rem; text-align: left; }
+  .panel th, .panel td { padding: 6px 4px; border-bottom: 1px solid #e3ddd0; }
+  .panel th { font-size: .8rem; color: #555; font-weight: 600; }
+  .panel td:nth-child(n+2), .panel th:nth-child(n+2) { text-align: right; }
+  .panel tr.me td { font-weight: 800; background: #fff3c4; }
+
+  #rules { width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 32px); padding: 0; border: 0; border-radius: 18px; background: #fffdf6; color: #161616; }
+  #rules::backdrop { background: rgba(0,0,0,.65); }
+  .rules-head { position: sticky; top: 0; display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; background: #fffdf6; border-bottom: 1px solid #e3ddd0; }
+  .rules-head h2 { margin: 0; font-size: 1.3rem; }
+  .rules-body { padding: 4px 18px 20px; line-height: 1.55; }
+  .rules-body h3 { font-size: 1.02rem; margin: 18px 0 6px; color: #0f5a3a; }
+  .rules-body p, .rules-body ul { margin: 0 0 8px; }
+  .rules-body ul { padding-left: 1.2em; }
+  .rules-body .order { font-weight: 800; font-size: 1.05rem; letter-spacing: .02em; }
+  .rules-body .red { color: var(--red); }
+  .piece-table { width: 100%; border-collapse: collapse; margin: 6px 0 10px; font-size: .92rem; }
+  .piece-table td, .piece-table th { padding: 6px 4px; border-bottom: 1px solid #e3ddd0; text-align: left; vertical-align: top; }
+  .piece-table .g { font-family: "Noto Serif TC", serif; font-size: 1.2rem; white-space: nowrap; }
+  .piece-table .g .r { color: #b3121f; }

@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Landlord — Teahouse Tables</title>
+<meta name="claude:search" content="A playable Landlord (Dou Dizhu, 斗地主, Đấu Địa Chủ) card game for phone and desktop browsers, part of the Teahouse Tables collection. You bid to become the landlord or team up as farmers against computer opponents on a crimson felt table, playing bombs, airplanes and the rocket. Also known as Fight the Landlord.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;800&display=swap" rel="stylesheet">
+<!--
+  HOW THIS GAME IS ORGANIZED
+  This page (index.html) = what is ON the screen.
+  ../../css/common.css   = the look shared by every Teahouse Tables page
+  style.css              = the look of this game only
+  ../../js/cards.js      = cards, deck and shuffling (shared by all card games)
+  rules.js               = Landlord rules
+  bots.js                = computer opponents
+  game.js                = turns, buttons, drawing the screen
+  The <script> tags at the bottom load them IN ORDER: each file uses things
+  from the files loaded before it.
+-->
+<link rel="stylesheet" href="../../css/common.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ===================== HEADER ===================== -->
+<header>
+  <a class="home" href="../../index.html" aria-label="Back to Teahouse Tables menu">← Menu</a>
+  <h1>Landlord <small>Đấu Địa Chủ · 斗地主</small></h1>
+  <label class="diff">Bots
+    <select id="difficulty" aria-label="Bot difficulty">
+      <option value="easy">Easy</option>
+      <option value="medium" selected>Medium</option>
+      <option value="hard" disabled>Hard (soon)</option>
+    </select>
+  </label>
+  <button class="btn" id="rulesBtn">Rules</button>
+  <button class="btn" id="newGameBtn">New game</button>
+</header>
+
+<main>
+  <!-- ===================== OPPONENTS ===================== -->
+  <section id="opponents" aria-label="Opponents"></section>
+
+  <!-- ===================== LANDLORD'S CARDS + STAKES ===================== -->
+  <section id="infoBar" aria-label="Landlord's cards and score">
+    <div><div class="label" id="kittyLabel"></div><div id="kitty"></div></div>
+    <div id="stakes"></div>
+  </section>
+
+  <!-- ===================== TABLE ===================== -->
+  <section id="table" aria-label="Table">
+    <div id="tableCards"></div>
+    <div id="tableLabel"></div>
+  </section>
+  <p id="status" aria-live="polite"></p>
+
+  <!-- ===================== YOUR HAND ===================== -->
+  <section id="you" aria-label="Your hand">
+    <div class="you-head"><span id="youTitle">Your hand</span><span id="youPts"></span></div>
+    <div id="hand"></div>
+    <!-- Bidding buttons (shown while bidding) -->
+    <div class="controls" id="bidControls" role="group" aria-label="Your bid">
+      <button class="btn" data-bid="0">Pass</button>
+      <button class="btn primary" data-bid="1">Bid 1</button>
+      <button class="btn primary" data-bid="2">Bid 2</button>
+      <button class="btn primary" data-bid="3">Bid 3</button>
+    </div>
+    <!-- Playing buttons (shown after bidding) -->
+    <div class="controls" id="playControls" hidden>
+      <button class="btn primary" id="playBtn">Play</button>
+      <button class="btn" id="passBtn">Pass</button>
+      <button class="btn" id="hintBtn">Hint</button>
+      <button class="btn" id="clearBtn">Clear</button>
+    </div>
+  </section>
+</main>
+
+<!-- ===================== END-OF-GAME POPUP ===================== -->
+<div id="overlay" role="dialog" aria-modal="true" aria-labelledby="resultTitle">
+  <div class="panel">
+    <h2 id="resultTitle"></h2>
+    <p id="resultText"></p>
+    <table>
+      <thead><tr><th>Player</th><th>Role</th><th>Game</th><th>Total</th></tr></thead>
+      <tbody id="resultRows"></tbody>
+    </table>
+    <button class="btn primary" id="againBtn">Play again</button>
+  </div>
+</div>
+
+<!-- ===================== RULES SCREEN ===================== -->
+<dialog id="rules" aria-labelledby="rulesTitle">
+  <div class="rules-head">
+    <h2 id="rulesTitle">How to play Landlord</h2>
+    <button class="btn" id="closeRules">Close</button>
+  </div>
+  <div class="rules-body">
+    <h3>Teams</h3>
+    <p>Three players. One becomes the <b>Landlord (地主)</b> and plays alone against the other two, the <b>Farmers (农民)</b>, who work as a team. The first player to empty their hand wins for their side.</p>
+
+    <h3>Card order</h3>
+    <p class="order">3 · 4 · 5 · 6 · 7 · 8 · 9 · 10 · J · Q · K · A · 2 · Small Joker · Big Joker</p>
+    <p>Suits don’t matter in Landlord, only ranks.</p>
+
+    <h3>Dealing and bidding</h3>
+    <ul>
+      <li>Each player gets 17 cards. Three cards are set aside face down for the Landlord.</li>
+      <li>Going around once, each player can bid 1, 2 or 3 points (higher than the last bid) or pass. A bid of 3 ends bidding right away.</li>
+      <li>The highest bidder becomes the Landlord, picks up the 3 extra cards (everyone gets to see them), and leads first.</li>
+      <li>If nobody bids, the cards are reshuffled and dealt again.</li>
+    </ul>
+
+    <h3>What you can play</h3>
+    <ul>
+      <li><b>Single</b>, <b>pair</b> or <b>triple</b></li>
+      <li><b>Triple + single</b> (like 888‑3) or <b>triple + pair</b> (like 888‑33)</li>
+      <li><b>Straight</b>: 5 or more ranks in a row, like 7‑8‑9‑10‑J. Up to Ace, no 2s or jokers.</li>
+      <li><b>Consecutive pairs</b>: 3 or more pairs in a row, like 55‑66‑77</li>
+      <li><b>Airplane</b>: 2 or more triples in a row, like 666‑777. You can add “wings”: one single per triple (666‑777‑3‑9) or one pair per triple (666‑777‑33‑99).</li>
+      <li><b>Four + two</b>: four of a kind with two singles or two pairs attached. This is not a bomb.</li>
+      <li><b>Bomb 💣</b>: four of a kind on its own</li>
+      <li><b>Rocket 🚀</b>: both jokers together, the strongest play in the game</li>
+    </ul>
+
+    <h3>Taking turns</h3>
+    <ul>
+      <li>To beat a play, use the <b>same kind with the same number of cards</b>, but higher. For combos like triple + single, the main part (the triple) decides.</li>
+      <li>A <b>bomb</b> beats anything except a higher bomb or the rocket. The <b>rocket</b> beats everything.</li>
+      <li>You can pass and still play later in the same round. When two players pass in a row, the table clears and the last player to play leads again.</li>
+      <li>Farmers: if your teammate is winning a round, it’s usually smart to pass and let them keep it.</li>
+    </ul>
+
+    <h3>Scoring</h3>
+    <ul>
+      <li>Score = the winning bid × 2 for every bomb or rocket played.</li>
+      <li><b>Spring (春天)</b>: if the Landlord wins and the Farmers never played a card, the score doubles. It also doubles if the Farmers win and the Landlord only ever played their first lead.</li>
+      <li>The Landlord wins or loses <b>double</b> the score. Each Farmer wins or loses the score once.</li>
+    </ul>
+
+    <h3>Stuck?</h3>
+    <p>Tap <b>Hint</b> on your turn and the game will select a sensible play for you.</p>
+  </div>
+</dialog>
+
+<script src="../../js/cards.js"></script>
+<script src="rules.js"></script>
+<script src="bots.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

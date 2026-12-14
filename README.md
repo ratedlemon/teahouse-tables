@@ -9,7 +9,7 @@ Classic card and board games from Vietnam and China, playable in any browser on 
 | Game | Status |
 |---|---|
 | Tiến Lên (Vietnamese Thirteen) | Playable vs. Easy and Medium bots |
-| Landlord (Đấu Địa Chủ · 斗地主) | Coming soon |
+| Landlord (Đấu Địa Chủ · 斗地主) | Playable vs. Easy and Medium bots |
 | Madiao (Mã Điếu · 馬吊) | Coming soon |
 | Xiangqi (Cờ Tướng · 象棋) | Coming soon |
 
@@ -26,6 +26,7 @@ games/
     rules.js            What counts as a play, what beats what
     bots.js             Computer opponents (Easy, Medium)
     game.js             Turns, buttons and drawing the screen
+  landlord/             Landlord — same five files as Tiến Lên
 ```
 
 To add a game: make a new folder in `games/`, then add an entry to the `GAMES` list at the bottom of `index.html`.

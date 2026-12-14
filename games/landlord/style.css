@@ -1,0 +1,116 @@
+/* ============================================================
+   LANDLORD — styles for this game's screen only
+   (started as a copy of Tiến Lên's, with changes for 3 players, roles and bidding)
+   ============================================================ */
+  header { display: flex; align-items: center; gap: 8px; padding: 10px 12px; flex-wrap: wrap; max-width: 960px; width: 100%; margin: 0 auto; }
+  .home { color: var(--ink); text-decoration: none; font-weight: 700; min-height: 44px; display: inline-flex; align-items: center; padding: 0 10px 0 2px; border-radius: 10px; }
+  .home:focus-visible { outline: 3px solid #8fd3ff; }
+  h1 { font-size: 1.25rem; margin: 0; flex: 1 1 auto; font-weight: 800; }
+  h1 small { display: block; font-size: .8rem; font-weight: 400; color: var(--muted); }
+  main { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 0 12px 14px; max-width: 960px; width: 100%; margin: 0 auto; }
+  #opponents { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .opp { background: rgba(0,0,0,.28); border: 2px solid transparent; border-radius: 14px; padding: 8px 6px; text-align: center; }
+  .opp.active { border-color: var(--gold); box-shadow: 0 0 0 4px rgba(255,207,74,.18); }
+  .opp .name { font-weight: 700; font-size: .95rem; }
+  .opp .count { font-size: 1.5rem; font-weight: 800; vertical-align: middle; }
+  .opp .state { font-size: .8rem; color: var(--muted); min-height: 1.2em; }
+  .opp.done .state { color: var(--gold); font-weight: 700; }
+  .opp .pts { font-size: .75rem; color: var(--muted); }
+  .back { display: inline-block; width: 22px; height: 31px; border-radius: 4px; border: 2px solid #fff; vertical-align: middle; margin-right: 6px;
+          background: repeating-linear-gradient(45deg, #1f6b55 0 4px, #2a8a6e 4px 8px); }
+
+  #table { flex: 1; min-height: 150px; border: 2px dashed rgba(255,255,255,.22); border-radius: 18px;
+           display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 12px; }
+  #tableCards { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+  #tableLabel { color: var(--muted); font-size: .95rem; text-align: center; }
+  #status { margin: 0; min-height: 2.8em; text-align: center; font-weight: 600; }
+
+  .card { width: var(--card-w); aspect-ratio: 5 / 7; background: var(--card); color: var(--black);
+          border: 1px solid #9a9a9a; border-radius: 8px; padding: 0;
+          display: flex; flex-direction: column; align-items: center; justify-content: center;
+          font-weight: 800; line-height: 1; box-shadow: 0 2px 5px rgba(0,0,0,.35); user-select: none; }
+  .card .r { font-size: calc(var(--card-w) * .38); }
+  .card .s { font-size: calc(var(--card-w) * .42); }
+  .card.red { color: var(--red); }
+  .card.small { --card-w: 42px; }
+  #you { background: rgba(0,0,0,.22); border: 2px solid transparent; border-radius: 16px; padding: 10px; }
+  #you.active { border-color: var(--gold); }
+  .you-head { display: flex; justify-content: space-between; font-weight: 700; }
+  .you-head > span:last-child { color: var(--muted); font-weight: 400; }
+  #hand { display: flex; flex-wrap: wrap; justify-content: center; column-gap: 6px; row-gap: 18px; padding: 18px 0 10px; min-height: 90px; }
+  #hand .card { cursor: pointer; transition: transform .12s; }
+  #hand .card[aria-pressed="true"] { transform: translateY(-12px); outline: 3px solid var(--gold); outline-offset: 1px; }
+  #hand .card:focus-visible { outline: 3px solid #8fd3ff; outline-offset: 2px; }
+  #hand .out { margin: 0; padding: 16px 8px; text-align: center; color: var(--gold); font-weight: 700; }
+  .controls { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 8px; }
+  .controls[hidden] { display: none; }
+  #bidControls { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+  #overlay { position: fixed; inset: 0; background: rgba(0,0,0,.65); display: none; align-items: center; justify-content: center; padding: 20px; }
+  #overlay.show { display: flex; }
+  .panel { background: #fffdf6; color: #111; border-radius: 18px; padding: 22px; width: 100%; max-width: 360px; text-align: center; }
+  .panel h2 { margin: 0 0 8px; font-size: 1.6rem; }
+  .panel p { margin: 0 0 12px; }
+  .panel table { width: 100%; border-collapse: collapse; margin: 0 0 16px; font-size: .95rem; text-align: left; }
+  .panel th, .panel td { padding: 6px 4px; border-bottom: 1px solid #e3ddd0; }
+  .panel th { font-size: .8rem; color: #555; font-weight: 600; }
+  .panel td:nth-child(n+3), .panel th:nth-child(n+3) { text-align: right; }
+  .panel tr.me td { font-weight: 800; background: #fff3c4; }
+
+  #rules { width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 32px); padding: 0; border: 0; border-radius: 18px; background: #fffdf6; color: #161616; }
+  #rules::backdrop { background: rgba(0,0,0,.65); }
+  .rules-head { position: sticky; top: 0; display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; background: #fffdf6; border-bottom: 1px solid #e3ddd0; }
+  .rules-head h2 { margin: 0; font-size: 1.3rem; }
+  .rules-body { padding: 4px 18px 20px; line-height: 1.55; }
+  .rules-body h3 { font-size: 1.02rem; margin: 18px 0 6px; color: #0f5a3a; }
+  .rules-body p, .rules-body ul { margin: 0 0 8px; }
+  .rules-body ul { padding-left: 1.2em; }
+  .rules-body .order { font-weight: 800; font-size: 1.05rem; letter-spacing: .02em; }
+  .rules-body .red { color: var(--red); }
+
+/* ===================== ANIMATIONS ===================== */
+/* A played card starts at its old spot (--dx, --dy), tilted and small, and slides onto the table. */
+.card.fly { animation: fly .5s cubic-bezier(.2, .8, .25, 1) both; }
+@keyframes fly {
+  from { transform: translate(var(--dx), var(--dy)) rotate(var(--rot)) scale(.75); opacity: .5; }
+  to   { transform: none; opacity: 1; }
+}
+/* Gold flash when someone chops a 2 */
+#table.chop { animation: chop .9s ease-out; }
+@keyframes chop {
+  0%, 30% { border-color: var(--gold); background: rgba(255, 207, 74, .22); }
+  100%    { border-color: rgba(255,255,255,.22); background: transparent; }
+}
+/* "Thinking..." dots that bounce one after another */
+.dots i { display: inline-block; font-style: normal; animation: dot 1.2s infinite; }
+.dots i:nth-child(2) { animation-delay: .2s; }
+.dots i:nth-child(3) { animation-delay: .4s; }
+@keyframes dot { 0%, 60%, 100% { transform: none; opacity: .4; } 30% { transform: translateY(-3px); opacity: 1; } }
+
+/* ===================== LANDLORD EXTRAS ===================== */
+/* A crimson table so it feels different from Tiến Lên's green one */
+:root { --felt: #6e1f2b; --felt-dark: #350c14; --muted: #ecd2d2; }
+.role { display: inline-block; font-size: .72rem; font-weight: 700; padding: 2px 8px; border-radius: 99px; margin: 2px 0; vertical-align: middle; }
+.role.landlord { background: var(--gold); color: #2a1a00; }
+.role.farmer { background: #e7efe9; color: #173b2c; }
+.you-head .role { margin-left: 6px; }
+/* Bar with the landlord's 3 cards and the current stakes */
+#infoBar { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: rgba(0,0,0,.25); border-radius: 14px; padding: 8px 12px; }
+#infoBar .label { font-size: .8rem; color: var(--muted); }
+#kitty { display: flex; gap: 4px; }
+#kitty .card.small { --card-w: 32px; }
+#stakes { font-weight: 800; color: var(--gold); white-space: nowrap; }
+.back-card { background: repeating-linear-gradient(45deg, #1f6b55 0 4px, #2a8a6e 4px 8px); border: 2px solid #fff; }
+/* Jokers: a star, with a soft gold tint */
+.card.joker { background: linear-gradient(160deg, #fffdf6 55%, #ffe9a8); }
+.card.joker .r { font-size: calc(var(--card-w) * .3); }
+/* Bombs and the rocket shake the table */
+#table.boom { animation: boom .6s ease-out; }
+@keyframes boom {
+  0%   { transform: none; background: rgba(255, 207, 74, .3); border-color: var(--gold); }
+  15%  { transform: translateX(-6px) rotate(-.6deg); }
+  30%  { transform: translateX(6px) rotate(.6deg); }
+  45%  { transform: translateX(-4px); }
+  60%  { transform: translateX(4px); }
+  100% { transform: none; background: transparent; border-color: rgba(255,255,255,.22); }
+}

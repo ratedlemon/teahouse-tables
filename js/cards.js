@@ -34,6 +34,27 @@ function shuffle(deck) {
   return deck;
 }
 
+// ---------------------------------------------------------------------
+// JOKERS — only some games use them (Landlord does, Tiến Lên doesn't).
+// They rank above the 2s: small joker = 13, big joker = 14. They have no suit.
+// ---------------------------------------------------------------------
+const SMALL_JOKER = 13, BIG_JOKER = 14;
+function newDeckWithJokers() {
+  return [...newDeck(),
+    { rank: SMALL_JOKER, suit: -1, value: 52 },
+    { rank: BIG_JOKER,   suit: -1, value: 53 }]; // 54 cards
+}
+
 const byValue    = (a, b) => a.value - b.value;          // used to sort weakest → strongest
-const cardText   = c => RANKS[c.rank] + SUITS[c.suit];    // "7♥"
-const cardSpeech = c => RANK_NAMES[c.rank] + ' of ' + SUIT_NAMES[c.suit]; // "7 of hearts" for screen readers
+const isJoker    = c => c.rank >= SMALL_JOKER;
+const cardText   = c => isJoker(c) ? (c.rank === BIG_JOKER ? 'Big Joker' : 'Small Joker')
+                                   : RANKS[c.rank] + SUITS[c.suit];   // "7♥"
+const cardSpeech = c => isJoker(c) ? (c.rank === BIG_JOKER ? 'Big joker' : 'Small joker')
+                                   : RANK_NAMES[c.rank] + ' of ' + SUIT_NAMES[c.suit]; // "7 of hearts" for screen readers
+
+// What to print on a card's face: { rank, suit, red }
+function cardFace(c) {
+  if (c.rank === SMALL_JOKER) return { rank: 'JK', suit: '★', red: false };
+  if (c.rank === BIG_JOKER)   return { rank: 'JK', suit: '★', red: true };
+  return { rank: RANKS[c.rank], suit: SUITS[c.suit], red: c.suit >= 2 };
+}

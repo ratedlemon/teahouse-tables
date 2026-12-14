@@ -3,771 +3,115 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tiến Lên — Vietnamese Thirteen</title>
-<meta name="claude:search" content="A playable Vietnamese Thirteen (Tiến Lên) card game for phone and desktop browsers. You play against three computer opponents on a green felt table, tapping cards to select singles, pairs, straights and consecutive pairs. Also known as Thirteen, Tien Len or Killer.">
+<title>Teahouse Tables</title>
+<meta name="claude:search" content="Teahouse Tables is a menu page for a collection of traditional Asian table games played in the browser on phone or desktop. It shows a warm teahouse illustration with a teapot and a fan of playing cards, and tiles for Tiến Lên (Vietnamese Thirteen), Landlord (Dou Dizhu), Madiao and Xiangqi (Chinese chess). A game hub or arcade launcher.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;800&display=swap" rel="stylesheet">
 <!--
-  =====================================================================
-  HOW THIS FILE IS ORGANIZED
-  1. <style>  — CSS: how everything LOOKS (colors, sizes, layout)
-  2. <body>   — HTML: what is ON the page (boxes, buttons, text)
-  3. <script> — JavaScript: how the game WORKS (rules, turns, bots)
-  =====================================================================
+  THE MENU PAGE
+  This is the first page people see. The list of games lives in the GAMES array
+  in the <script> at the bottom: to add a game, add one entry there.
 -->
+<link rel="stylesheet" href="css/common.css">
 <style>
-  /* Colors are stored as "variables" so they're easy to change in one place. */
-  :root {
-    color-scheme: dark;
-    --felt: #0f5a3a;        /* table green */
-    --felt-dark: #083321;
-    --ink: #f7f4ea;         /* main text color */
-    --muted: #cfe0d4;       /* softer text */
-    --card: #fffdf6;        /* card face */
-    --red: #c1121f;         /* hearts & diamonds */
-    --black: #161616;       /* spades & clubs */
-    --gold: #ffcf4a;        /* highlights: selected cards, active player */
-    /* Card width: 7 cards must fit across a phone screen, max 64px wide. */
-    --card-w: min(64px, calc((100vw - 52px - 36px) / 7));
-  }
-  * { box-sizing: border-box; min-width: 0; }
-  body {
-    margin: 0; min-height: 100dvh; display: flex; flex-direction: column;
-    background: radial-gradient(ellipse at 50% 35%, var(--felt), var(--felt-dark) 75%);
-    color: var(--ink); font: 16px/1.4 "Be Vietnam Pro", system-ui, sans-serif;
-    overflow-x: clip;
-  }
-  button, select { font: inherit; }
-  /* Respect people who turn off animations in their phone settings. */
-  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+  body { background: radial-gradient(ellipse at 50% 0%, #4a2c1c, var(--tea) 70%); }
+  main { width: 100%; max-width: 960px; margin: 0 auto; padding: 12px 16px 32px; }
 </style>
 </head>
 <body>
 
-<!-- ===================== HEADER ===================== -->
+<!-- ===================== TITLE + PICTURE ===================== -->
 <style>
-  header { display: flex; align-items: center; gap: 8px; padding: 10px 12px; flex-wrap: wrap; max-width: 960px; width: 100%; margin: 0 auto; }
-  h1 { font-size: 1.25rem; margin: 0; flex: 1 1 auto; font-weight: 800; }
-  h1 small { display: block; font-size: .8rem; font-weight: 400; color: var(--muted); }
-  .btn { min-height: 44px; padding: 8px 14px; border: 0; border-radius: 12px; font-weight: 700; cursor: pointer; background: #eef1ec; color: #111; }
-  .btn.primary { background: var(--gold); }
-  .btn:disabled { opacity: .4; cursor: not-allowed; }
-  .btn:focus-visible, select:focus-visible { outline: 3px solid #8fd3ff; outline-offset: 2px; }
-  select { min-height: 44px; border-radius: 12px; padding: 0 10px; background: #0b2a1c; color: var(--ink); border: 1px solid #4c7a62; }
-  label.diff { font-size: .85rem; color: var(--muted); display: flex; align-items: center; gap: 6px; }
-</style>
-<header>
-  <h1>Tiến Lên <small>Vietnamese Thirteen</small></h1>
-  <label class="diff">Bots
-    <select id="difficulty" aria-label="Bot difficulty">
-      <option value="easy">Easy</option>
-      <option value="medium" selected>Medium</option>
-      <option value="hard" disabled>Hard (soon)</option>
-    </select>
-  </label>
-  <button class="btn" id="rulesBtn">Rules</button>
-  <button class="btn" id="newGameBtn">New game</button>
-</header>
-
-<!-- ===================== OPPONENTS ===================== -->
-<style>
-  main { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 0 12px 14px; max-width: 960px; width: 100%; margin: 0 auto; }
-  #opponents { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-  .opp { background: rgba(0,0,0,.28); border: 2px solid transparent; border-radius: 14px; padding: 8px 6px; text-align: center; }
-  .opp.active { border-color: var(--gold); box-shadow: 0 0 0 4px rgba(255,207,74,.18); }
-  .opp .name { font-weight: 700; font-size: .95rem; }
-  .opp .count { font-size: 1.5rem; font-weight: 800; vertical-align: middle; }
-  .opp .state { font-size: .8rem; color: var(--muted); min-height: 1.2em; }
-  .opp.done .state { color: var(--gold); font-weight: 700; }
-  .opp .pts { font-size: .75rem; color: var(--muted); }
-  .back { display: inline-block; width: 22px; height: 31px; border-radius: 4px; border: 2px solid #fff; vertical-align: middle; margin-right: 6px;
-          background: repeating-linear-gradient(45deg, #9b1d3a 0 4px, #b8385a 4px 8px); }
+  .hero { text-align: center; padding: 18px 0 8px; }
+  .hero h1 { font-size: clamp(2.2rem, 8vw, 3.3rem); line-height: 1.05; margin: 0; font-weight: 800; color: #ffe8b0; }
+  .hero p { margin: 8px auto 0; color: #e8d3bd; max-width: 34em; }
+  .hero svg { display: block; width: min(100%, 520px); height: auto; margin: 10px auto 0; }
 </style>
 <main>
-  <section id="opponents" aria-label="Opponents"></section>
-
-<!-- ===================== TABLE (the middle) ===================== -->
-<style>
-  #table { flex: 1; min-height: 150px; border: 2px dashed rgba(255,255,255,.22); border-radius: 18px;
-           display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 12px; }
-  #tableCards { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
-  #tableLabel { color: var(--muted); font-size: .95rem; text-align: center; }
-  #status { margin: 0; min-height: 2.8em; text-align: center; font-weight: 600; }
-</style>
-  <section id="table" aria-label="Table">
-    <div id="tableCards"></div>
-    <div id="tableLabel"></div>
+  <section class="hero">
+    <h1>Teahouse Tables</h1>
+    <p>Pour a cup, pull up a chair. Classic card and board games from Vietnam and China.</p>
+    <svg viewBox="0 0 520 250" role="img" aria-label="A teapot and two teacups beside a fan of playing cards on a wooden table">
+      <!-- table -->
+      <rect x="0" y="200" width="520" height="50" rx="6" fill="#5b341f"/>
+      <rect x="0" y="200" width="520" height="8" fill="#7a4a2c"/>
+      <!-- steam -->
+      <g fill="none" stroke="#f3e6d3" stroke-width="4" stroke-linecap="round" opacity=".55">
+        <path d="M140 70 q-12 -16 0 -32 q12 -16 0 -32"/>
+        <path d="M162 78 q-10 -14 0 -28 q10 -14 0 -26"/>
+      </g>
+      <!-- teapot -->
+      <path d="M210 150 q30 -6 42 -40 l10 4 q-8 40 -44 56 z" fill="#1f6b55"/>
+      <path d="M84 120 q-34 6 -30 34 q4 24 34 24" fill="none" stroke="#1f6b55" stroke-width="12"/>
+      <ellipse cx="150" cy="150" rx="70" ry="52" fill="#2a8a6e"/>
+      <ellipse cx="150" cy="140" rx="56" ry="30" fill="#33a07f" opacity=".5"/>
+      <rect x="118" y="88" width="64" height="16" rx="8" fill="#1f6b55"/>
+      <circle cx="150" cy="82" r="9" fill="#ffcf4a"/>
+      <path d="M100 152 h100" stroke="#ffcf4a" stroke-width="4" opacity=".8"/>
+      <rect x="96" y="196" width="108" height="8" rx="4" fill="#1f6b55"/>
+      <!-- cups -->
+      <path d="M232 172 h40 q-2 28 -20 28 q-18 0 -20 -28 z" fill="#f3e6d3"/>
+      <path d="M236 180 h32" stroke="#1f6b55" stroke-width="3"/>
+      <path d="M282 178 h36 q-2 24 -18 24 q-16 0 -18 -24 z" fill="#f3e6d3"/>
+      <ellipse cx="300" cy="179" rx="16" ry="3" fill="#b5651d"/>
+      <!-- fan of cards -->
+      <g transform="translate(400 296)">
+        <g transform="rotate(-27)"><rect x="-30" y="-200" width="60" height="84" rx="7" fill="#fffdf6" stroke="#9a9a9a"/><text x="0" y="-162" text-anchor="middle" font-size="24" font-weight="800" fill="#161616" font-family="Be Vietnam Pro, sans-serif">3♠</text></g>
+        <g transform="rotate(-9)"><rect x="-30" y="-204" width="60" height="84" rx="7" fill="#fffdf6" stroke="#9a9a9a"/><text x="0" y="-166" text-anchor="middle" font-size="24" font-weight="800" fill="#c1121f" font-family="Be Vietnam Pro, sans-serif">A♦</text></g>
+        <g transform="rotate(9)"><rect x="-30" y="-204" width="60" height="84" rx="7" fill="#fffdf6" stroke="#9a9a9a"/><text x="0" y="-166" text-anchor="middle" font-size="24" font-weight="800" fill="#161616" font-family="Be Vietnam Pro, sans-serif">K♣</text></g>
+        <g transform="rotate(27)"><rect x="-30" y="-200" width="60" height="84" rx="7" fill="#fffdf6" stroke="#9a9a9a"/><text x="0" y="-162" text-anchor="middle" font-size="24" font-weight="800" fill="#c1121f" font-family="Be Vietnam Pro, sans-serif">2♥</text></g>
+      </g>
+    </svg>
   </section>
-  <!-- aria-live makes screen readers announce every change in this line -->
-  <p id="status" aria-live="polite"></p>
 
-<!-- ===================== YOUR HAND ===================== -->
+<!-- ===================== GAME LIST ===================== -->
 <style>
-  .card { width: var(--card-w); aspect-ratio: 5 / 7; background: var(--card); color: var(--black);
-          border: 1px solid #9a9a9a; border-radius: 8px; padding: 0;
-          display: flex; flex-direction: column; align-items: center; justify-content: center;
-          font-weight: 800; line-height: 1; box-shadow: 0 2px 5px rgba(0,0,0,.35); user-select: none; }
-  .card .r { font-size: calc(var(--card-w) * .38); }
-  .card .s { font-size: calc(var(--card-w) * .42); }
-  .card.red { color: var(--red); }
-  .card.small { --card-w: 42px; }
-  #you { background: rgba(0,0,0,.22); border: 2px solid transparent; border-radius: 16px; padding: 10px; }
-  #you.active { border-color: var(--gold); }
-  .you-head { display: flex; justify-content: space-between; font-weight: 700; }
-  .you-head span:last-child { color: var(--muted); font-weight: 400; }
-  #hand { display: flex; flex-wrap: wrap; justify-content: center; column-gap: 6px; row-gap: 18px; padding: 18px 0 10px; min-height: 90px; }
-  #hand .card { cursor: pointer; transition: transform .12s; }
-  #hand .card[aria-pressed="true"] { transform: translateY(-12px); outline: 3px solid var(--gold); outline-offset: 1px; }
-  #hand .card:focus-visible { outline: 3px solid #8fd3ff; outline-offset: 2px; }
-  #hand .out { margin: 0; padding: 16px 8px; text-align: center; color: var(--gold); font-weight: 700; }
-  .controls { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 8px; }
+  .games { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 14px; margin-top: 18px; }
+  .game { background: #3a2417; border: 1px solid #6b4630; border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 6px; }
+  .game .native { color: #ffcf4a; font-weight: 600; font-size: .95rem; }
+  .game h2 { margin: 0; font-size: 1.35rem; color: #fff4e0; }
+  .game p { margin: 0; color: #e8d3bd; flex: 1; }
+  .game .meta { font-size: .85rem; color: #cbb39b; }
+  .game .btn { margin-top: 8px; text-align: center; text-decoration: none; display: flex; align-items: center; justify-content: center; }
+  .game.soon { opacity: .75; }
+  .game.soon .btn { background: transparent; color: #e8d3bd; border: 1px dashed #8a6a52; cursor: default; }
+  footer { text-align: center; color: #a98e78; font-size: .85rem; margin-top: 28px; }
 </style>
-  <section id="you" aria-label="Your hand">
-    <div class="you-head"><span id="youTitle">Your hand</span><span id="youWins"></span></div>
-    <div id="hand"></div>
-    <div class="controls">
-      <button class="btn primary" id="playBtn">Play</button>
-      <button class="btn" id="passBtn">Pass</button>
-      <button class="btn" id="clearBtn">Clear</button>
-    </div>
+  <section aria-labelledby="gamesTitle">
+    <h2 id="gamesTitle" class="sr-only" style="position:absolute;left:-9999px">Games</h2>
+    <div class="games" id="games"></div>
   </section>
+  <footer>Teahouse Tables · plays in any browser, on phone or computer</footer>
 </main>
-
-<!-- ===================== END-OF-GAME POPUP ===================== -->
-<style>
-  #overlay { position: fixed; inset: 0; background: rgba(0,0,0,.65); display: none; align-items: center; justify-content: center; padding: 20px; }
-  #overlay.show { display: flex; }
-  .panel { background: #fffdf6; color: #111; border-radius: 18px; padding: 22px; width: 100%; max-width: 360px; text-align: center; }
-  .panel h2 { margin: 0 0 8px; font-size: 1.6rem; }
-  .panel p { margin: 0 0 12px; }
-  .panel table { width: 100%; border-collapse: collapse; margin: 0 0 16px; font-size: .95rem; text-align: left; }
-  .panel th, .panel td { padding: 6px 4px; border-bottom: 1px solid #e3ddd0; }
-  .panel th { font-size: .8rem; color: #555; font-weight: 600; }
-  .panel td:nth-child(n+3), .panel th:nth-child(n+3) { text-align: right; }
-  .panel tr.me td { font-weight: 800; background: #fff3c4; }
-</style>
-<div id="overlay" role="dialog" aria-modal="true" aria-labelledby="resultTitle">
-  <div class="panel">
-    <h2 id="resultTitle"></h2>
-    <p id="resultText"></p>
-    <table>
-      <thead><tr><th>Place</th><th>Player</th><th>Game</th><th>Total</th></tr></thead>
-      <tbody id="resultRows"></tbody>
-    </table>
-    <button class="btn primary" id="againBtn">Play again</button>
-  </div>
-</div>
-
-<!-- ===================== RULES SCREEN ===================== -->
-<!-- <dialog> is a built-in popup: it traps keyboard focus and closes with the Escape key. -->
-<style>
-  #rules { width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 32px); padding: 0; border: 0; border-radius: 18px; background: #fffdf6; color: #161616; }
-  #rules::backdrop { background: rgba(0,0,0,.65); }
-  .rules-head { position: sticky; top: 0; display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; background: #fffdf6; border-bottom: 1px solid #e3ddd0; }
-  .rules-head h2 { margin: 0; font-size: 1.3rem; }
-  .rules-body { padding: 4px 18px 20px; line-height: 1.55; }
-  .rules-body h3 { font-size: 1.02rem; margin: 18px 0 6px; color: #0f5a3a; }
-  .rules-body p, .rules-body ul { margin: 0 0 8px; }
-  .rules-body ul { padding-left: 1.2em; }
-  .rules-body .order { font-weight: 800; font-size: 1.05rem; letter-spacing: .02em; }
-  .rules-body .red { color: var(--red); }
-</style>
-<dialog id="rules" aria-labelledby="rulesTitle">
-  <div class="rules-head">
-    <h2 id="rulesTitle">How to play Tiến Lên</h2>
-    <button class="btn" id="closeRules">Close</button>
-  </div>
-  <div class="rules-body">
-    <h3>Goal</h3>
-    <p>Be the first to get rid of all 13 of your cards. The others keep playing for 2nd, 3rd and last place.</p>
-
-    <h3>Card order</h3>
-    <p class="order">3 · 4 · 5 · 6 · 7 · 8 · 9 · 10 · J · Q · K · A · 2</p>
-    <p>3 is the lowest card and 2 (heo) is the highest. When ranks tie, the suit decides:</p>
-    <p class="order">♠ &lt; ♣ &lt; <span class="red">♦</span> &lt; <span class="red">♥</span></p>
-    <p>So 3♠ is the weakest card in the deck and 2<span class="red">♥</span> is the strongest.</p>
-
-    <h3>What you can play</h3>
-    <ul>
-      <li><b>Single</b>: one card</li>
-      <li><b>Pair (đôi)</b>: two cards of the same rank</li>
-      <li><b>Triple (sám)</b>: three of the same rank</li>
-      <li><b>Four of a kind (tứ quý)</b>: all four of one rank</li>
-      <li><b>Straight (sảnh)</b>: 3 or more ranks in a row, like 5‑6‑7. Suits can be mixed. A 2 can’t be in a straight.</li>
-      <li><b>Consecutive pairs (đôi thông)</b>: 3 or more pairs in a row, like 44‑55‑66. No 2s.</li>
-    </ul>
-
-    <h3>Taking turns</h3>
-    <ul>
-      <li>The leader plays any combination. Each next player must play the <b>same kind and same number of cards</b>, but higher. The highest card decides which play is higher.</li>
-      <li>You can pass instead. Once you pass, you’re out until the round ends.</li>
-      <li>When everyone else has passed, the table clears and the last player to play starts a new round with anything. If that player has already gone out, the next player still in starts instead.</li>
-    </ul>
-
-    <h3>Chopping 2s (chặt heo)</h3>
-    <p>Some plays break the normal rule and beat 2s:</p>
-    <ul>
-      <li><b>A single 2</b> is beaten by four of a kind, or 3+ consecutive pairs</li>
-      <li><b>A pair of 2s</b> is beaten by four of a kind, or 4 consecutive pairs</li>
-      <li><b>3 consecutive pairs</b> are beaten by four of a kind, or 4 consecutive pairs</li>
-      <li><b>Four of a kind</b> is beaten by 4 consecutive pairs</li>
-    </ul>
-
-    <h3>Starting</h3>
-    <p>In the first game, whoever holds the 3♠ goes first and must include it in their first play. After that, the winner of the last game leads.</p>
-
-    <h3>Instant wins (tới trắng)</h3>
-    <p>If you’re dealt any of these, you win immediately:</p>
-    <ul>
-      <li>Four 2s</li>
-      <li>A dragon: one of every rank from 3 to Ace</li>
-      <li>Six pairs</li>
-      <li>Five consecutive pairs</li>
-    </ul>
-
-    <h3>Scoring in this game</h3>
-    <p>1st Nhất +3 · 2nd Nhì +2 · 3rd Ba +1 · Last Bét +0. Points add up across games until you reload the page.</p>
-  </div>
-</dialog>
 
 <script>
 {
-// =====================================================================
-// PART 1 — CARD BASICS
-// Every card is a small object: { rank, suit, value }
-//   rank: 0 = "3", 1 = "4", ... 11 = "A", 12 = "2"   (3 is lowest, 2 is highest)
-//   suit: 0 = ♠, 1 = ♣, 2 = ♦, 3 = ♥                  (♠ lowest, ♥ highest)
-//   value: one number for "how strong is this card" = rank * 4 + suit
-//          So 3♠ = 0 (weakest card) and 2♥ = 51 (strongest card).
-// =====================================================================
-const RANKS      = ['3','4','5','6','7','8','9','10','J','Q','K','A','2'];
-const RANK_NAMES = ['3','4','5','6','7','8','9','10','Jack','Queen','King','Ace','2'];
-const SUITS      = ['♠','♣','♦','♥'];
-const SUIT_NAMES = ['spades','clubs','diamonds','hearts'];
-const TWO = 12;          // the rank number of a "2" (heo)
-const THREE_SPADES = 0;  // the value of 3♠
-
-function newDeck() {
-  const deck = [];
-  for (let rank = 0; rank < 13; rank++)
-    for (let suit = 0; suit < 4; suit++)
-      deck.push({ rank, suit, value: rank * 4 + suit });
-  return deck; // 52 cards
-}
-
-// Shuffle: walk backwards through the deck, swapping each card with a random earlier one.
-function shuffle(deck) {
-  for (let i = deck.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [deck[i], deck[j]] = [deck[j], deck[i]];
-  }
-  return deck;
-}
-
-const byValue    = (a, b) => a.value - b.value;          // used to sort weakest → strongest
-const cardText   = c => RANKS[c.rank] + SUITS[c.suit];    // "7♥"
-const cardSpeech = c => RANK_NAMES[c.rank] + ' of ' + SUIT_NAMES[c.suit]; // "7 of hearts" for screen readers
-
-// =====================================================================
-// PART 2 — WHAT KIND OF PLAY IS THIS?
-// analyze(cards) looks at the selected cards and returns a "combo":
-//   { type, n (number of cards), top (value of the highest card), cards }
-// or null if the cards don't form a legal combination.
-// =====================================================================
-const TYPE_LABEL = {
-  single: 'a single', pair: 'a pair (đôi)', triple: 'a triple (sám)',
-  quad: 'four of a kind (tứ quý)', straight: 'a straight (sảnh)', pairs: 'consecutive pairs (đôi thông)'
-};
-
-function analyze(cards) {
-  const n = cards.length;
-  if (n === 0) return null;
-  const c = [...cards].sort(byValue);
-  const top = c[n - 1].value;
-  const combo = type => ({ type, n, top, cards: c });
-  const allSameRank = c.every(x => x.rank === c[0].rank);
-
-  if (n === 1) return combo('single');
-  if (allSameRank) {
-    if (n === 2) return combo('pair');
-    if (n === 3) return combo('triple');
-    if (n === 4) return combo('quad');
-  }
-  // Straight: 3+ cards, each rank exactly one higher than the last, and no 2s allowed.
-  const noTwos = c[n - 1].rank !== TWO;
-  if (n >= 3 && noTwos && c.every((x, i) => i === 0 || x.rank === c[i - 1].rank + 1))
-    return combo('straight');
-  // Consecutive pairs (đôi thông): 3+ pairs in a row, e.g. 33 44 55. No 2s.
-  if (n >= 6 && n % 2 === 0 && noTwos) {
-    let ok = true;
-    for (let i = 0; i < n / 2; i++) {
-      const a = c[2 * i], b = c[2 * i + 1];
-      if (a.rank !== b.rank) ok = false;                              // must be a pair
-      if (i > 0 && a.rank !== c[2 * i - 2].rank + 1) ok = false;      // must follow the previous pair
-    }
-    if (ok) return combo('pairs');
-  }
-  return null;
-}
-
-function describe(combo) {
-  const label = combo.type === 'pairs' ? `${combo.n / 2} consecutive pairs (đôi thông)` : TYPE_LABEL[combo.type];
-  return `${label}: ${combo.cards.map(cardText).join(' ')}`;
-}
-
-// =====================================================================
-// PART 3 — DOES THIS PLAY BEAT WHAT'S ON THE TABLE?
-// Normal rule: same type, same number of cards, higher top card.
-// Chopping (chặt) rules — special plays that beat 2s:
-//   • single 2        ← four of a kind, or 3+ consecutive pairs
-//   • pair of 2s      ← four of a kind, or 4 consecutive pairs
-//   • 3 consecutive pairs ← four of a kind, or 4 consecutive pairs
-//   • four of a kind  ← 4 consecutive pairs
-// =====================================================================
-function beats(play, table) {
-  if (!table) return true; // empty table: anything legal can lead
-  if (play.type === table.type && play.n === table.n) return play.top > table.top;
-
-  const tableIsTwos = table.cards[table.n - 1].rank === TWO;
-  const isQuad = play.type === 'quad';
-  const pairsCount = play.type === 'pairs' ? play.n / 2 : 0;
-
-  if (table.type === 'single' && tableIsTwos) return isQuad || pairsCount >= 3;
-  if (table.type === 'pair'   && tableIsTwos) return isQuad || pairsCount >= 4;
-  if (table.type === 'pairs'  && table.n === 6) return isQuad || pairsCount === 4;
-  if (table.type === 'quad') return pairsCount === 4;
-  return false;
-}
-const isChop = (play, table) => table && !(play.type === table.type && play.n === table.n);
-
-// =====================================================================
-// PART 4 — LIST EVERY LEGAL MOVE (the bots use this)
-// We build every possible combination from a hand, then keep the ones that
-// analyze() accepts and that beat the table.
-// =====================================================================
-
-// choose([a,b,c], 2) → [[a,b],[a,c],[b,c]]  (all ways to pick k items)
-function choose(arr, k, start = 0, current = [], out = []) {
-  if (current.length === k) { out.push([...current]); return out; }
-  for (let i = start; i < arr.length; i++) {
-    current.push(arr[i]); choose(arr, k, i + 1, current, out); current.pop();
-  }
-  return out;
-}
-
-function allCombos(hand) {
-  const byRank = Array.from({ length: 13 }, () => []);
-  hand.forEach(c => byRank[c.rank].push(c)); // hand is sorted, so each group is lowest suit first
-  const out = [];
-
-  hand.forEach(c => out.push([c]));                                  // singles
-  byRank.forEach(group => {
-    choose(group, 2).forEach(x => out.push(x));                      // pairs
-    choose(group, 3).forEach(x => out.push(x));                      // triples
-    if (group.length === 4) out.push([...group]);                    // four of a kind
-  });
-
-  // Straights. Only the TOP card matters for comparing, so for the lower cards
-  // we just use the lowest suit, and try every suit for the top card.
-  for (let s = 0; s <= 9; s++) {
-    if (!byRank[s].length) continue;
-    for (let e = s + 1; e <= 11; e++) {            // 11 = Ace; 2s can't be in straights
-      if (!byRank[e].length) break;
-      if (e - s + 1 < 3) continue;
-      const base = [];
-      for (let r = s; r < e; r++) base.push(byRank[r][0]);
-      byRank[e].forEach(t => out.push([...base, t]));
-    }
-  }
-  // Consecutive pairs, same idea.
-  for (let s = 0; s <= 9; s++) {
-    if (byRank[s].length < 2) continue;
-    for (let e = s + 1; e <= 11; e++) {
-      if (byRank[e].length < 2) break;
-      if (e - s + 1 < 3) continue;
-      const base = [];
-      for (let r = s; r < e; r++) base.push(byRank[r][0], byRank[r][1]);
-      choose(byRank[e], 2).forEach(p => out.push([...base, ...p]));
-    }
-  }
-  return out;
-}
-
-function legalMoves(hand, table, needThreeSpades) {
-  return allCombos(hand)
-    .map(analyze)
-    .filter(c => c && beats(c, table))
-    .filter(c => !needThreeSpades || c.cards.some(x => x.value === THREE_SPADES));
-}
-
-// =====================================================================
-// PART 5 — INSTANT WINS (tới trắng), checked right after dealing
-// =====================================================================
-function instantWin(hand) {
-  const counts = Array(13).fill(0);
-  hand.forEach(c => counts[c.rank]++);
-  if (counts[TWO] === 4) return 'four 2s (tứ quý heo)';
-  if (counts.slice(0, 12).every(x => x >= 1)) return 'a dragon straight, 3 to Ace (sảnh rồng)';
-  if (counts.reduce((sum, x) => sum + Math.floor(x / 2), 0) >= 6) return 'six pairs (sáu đôi)';
-  let run = 0;
-  for (let r = 0; r < 12; r++) {
-    run = counts[r] >= 2 ? run + 1 : 0;
-    if (run >= 5) return 'five consecutive pairs (năm đôi thông)';
-  }
-  return null;
-}
-
-// =====================================================================
-// PART 6 — BOTS
-// Each difficulty is just a different way to pick from the list of legal moves.
-// Add 'medium' and 'hard' here later!
-// =====================================================================
-// Every brain gets the same information:
-//   moves  – list of legal plays        table – what's on the table (null = leading)
-//   hand   – the bot's own cards        others – how many cards each opponent has left
-// It returns one move, or null to pass.
-const BOT_BRAINS = {
-  easy(moves, table) {
-    // Sometimes pass even when it could play, otherwise pick any legal move at random.
-    if (table && (moves.length === 0 || Math.random() < 0.25)) return null; // null means "pass"
-    return moves[Math.floor(Math.random() * moves.length)];
-  },
-
-  medium(moves, table, hand, others) {
-    if (moves.length === 0) return null;
-
-    // 1. If one play gets rid of every card, take the win.
-    const finisher = moves.find(m => m.n === hand.length);
-    if (finisher) return finisher;
-
-    // Useful facts about the situation
-    const danger   = Math.min(...others) <= 2;   // an opponent is about to win
-    const lateGame = hand.length <= 4;           // few cards left: stop saving things
-    const counts = Array(13).fill(0);
-    hand.forEach(c => counts[c.rank]++);
-
-    // "Precious" plays are worth saving: anything with a 2, four of a kind,
-    // or consecutive pairs (those are what chop 2s).
-    const precious = m => m.cards.some(c => c.rank === TWO) || m.type === 'quad' || m.type === 'pairs';
-    // Does this play split up a pair or triple we're holding?
-    const breaksGroup = m => m.cards.some(c =>
-      counts[c.rank] >= 2 && m.cards.filter(x => x.rank === c.rank).length < counts[c.rank]);
-
-    if (!table) {
-      // 2. LEADING: get rid of the lowest card, in the biggest group possible
-      //    (a straight like 3-4-5-6 clears four weak cards in one turn).
-      const lowest = hand[0].value;
-      let options = moves.filter(m => !precious(m) && m.cards.some(c => c.value === lowest));
-      if (!options.length) options = moves.filter(m => !precious(m));
-      if (!options.length) options = moves;
-      options.sort((a, b) => (b.n - a.n) || (breaksGroup(a) - breaksGroup(b)) || (a.top - b.top));
-      let pick = options[0];
-      // If an opponent has 1 card, never lead a low single — play our highest single instead.
-      if (danger && Math.min(...others) === 1 && pick.type === 'single') {
-        const singles = moves.filter(m => m.type === 'single');
-        pick = singles[singles.length - 1];
-      }
-      return pick;
-    }
-
-    // 3. FOLLOWING: beat the table as cheaply as possible.
-    const tableHasTwo = table.cards.some(c => c.rank === TWO);
-    let options = moves;
-    if (!danger && !lateGame && !tableHasTwo) options = moves.filter(m => !precious(m));
-    if (!options.length) return null; // only precious plays left: save them and pass
-    const cost = m => m.top + (breaksGroup(m) ? 15 : 0) + (precious(m) ? 60 : 0);
-    options.sort((a, b) => cost(a) - cost(b));
-    return options[0];
-  }
-};
-const BOT_DELAY_MS = 900; // pause so you can see what each bot does
-
-// =====================================================================
-// PART 7 — GAME STATE (everything the game needs to remember)
-// =====================================================================
-const players = [
-  { name: 'You',      bot: false },
-  { name: 'Bot An',   bot: true },
-  { name: 'Bot Bình', bot: true },
-  { name: 'Bot Châu', bot: true },
-].map(p => ({ ...p, hand: [], passed: false, finished: false, points: 0 }));
-
-// Finishing places. Vietnamese names: Nhất (1st), Nhì (2nd), Ba (3rd), Bét (last).
-const PLACES = [
-  { short: '1st', vi: 'Nhất', points: 3 },
-  { short: '2nd', vi: 'Nhì',  points: 2 },
-  { short: '3rd', vi: 'Ba',   points: 1 },
-  { short: '4th', vi: 'Bét',  points: 0 },
+// Each game on the menu. Set ready: true when a game is playable.
+const GAMES = [
+  { native: 'Tiến Lên', name: 'Vietnamese Thirteen', players: '4 players · cards',
+    blurb: 'Be the first to shed all 13 cards. 2s rule the table, unless someone chops them.',
+    href: 'games/thirteen/index.html', ready: true },
+  { native: 'Đấu Địa Chủ · 斗地主', name: 'Landlord', players: '3 players · cards',
+    blurb: 'Bid to become the landlord, then take on the other two players alone.',
+    ready: false },
+  { native: 'Mã Điếu · 馬吊', name: 'Madiao', players: '4 players · cards',
+    blurb: 'An old Chinese trick-taking game, played with a 40-card money-suited deck.',
+    ready: false },
+  { native: 'Cờ Tướng · 象棋', name: 'Xiangqi', players: '2 players · board',
+    blurb: 'Chinese chess: generals, cannons and a river across the middle of the board.',
+    ready: false },
 ];
 
-const state = {
-  turn: 0,                // whose turn it is (0 = you)
-  table: null,            // the combo currently on the table, or null if a new round
-  lastPlayer: null,       // who played that combo
-  needThreeSpades: true,  // first play of the first game must include 3♠
-  firstGame: true,
-  over: false,
-  lastWinner: null,
-  finishOrder: [],        // player numbers in the order they ran out of cards
-  message: ''
-};
-const selected = new Set(); // values of the cards you've tapped
-let botTimer = null;
-const verb = (i, you, them) => (i === 0 ? you : them); // "You have" vs "Bot An has"
-const placeOf = i => state.finishOrder.indexOf(i);       // -1 if not finished yet
-const stillPlaying = () => players.filter(p => !p.finished).length;
-
-// =====================================================================
-// PART 8 — GAME FLOW
-// =====================================================================
-function startGame() {
-  clearTimeout(botTimer);
-  document.getElementById('overlay').classList.remove('show');
-  const deck = shuffle(newDeck());
-  players.forEach((p, i) => {
-    p.hand = deck.slice(i * 13, i * 13 + 13).sort(byValue);
-    p.passed = false;
-    p.finished = false;
-  });
-  selected.clear();
-  state.table = null; state.lastPlayer = null; state.over = false; state.finishOrder = [];
-
-  // Check instant wins before anyone plays.
-  for (let i = 0; i < 4; i++) {
-    const reason = instantWin(players[i].hand);
-    if (reason) {
-      state.finishOrder = [i];
-      endGame(`Instant win (tới trắng)! ${players[i].name} ${verb(i, 'were', 'was')} dealt ${reason}.`, true);
-      return;
-    }
-  }
-
-  if (state.firstGame) {
-    state.turn = players.findIndex(p => p.hand.some(c => c.value === THREE_SPADES));
-    state.needThreeSpades = true;
-    say(`${players[state.turn].name} ${verb(state.turn, 'have', 'has')} the 3♠ and ${verb(state.turn, 'lead', 'leads')}.`);
-  } else {
-    state.turn = state.lastWinner;
-    state.needThreeSpades = false;
-    say(`${players[state.turn].name} won last game and ${verb(state.turn, 'lead', 'leads')}.`);
-  }
-  nextTurn();
-}
-
-function nextTurn() {
-  if (state.over) return;
-  render();
-  if (players[state.turn].bot) {
-    // Bots play faster once you're out, so you aren't waiting long for the result.
-    const delay = players[0].finished ? BOT_DELAY_MS / 3 : BOT_DELAY_MS;
-    botTimer = setTimeout(() => botMove(state.turn), delay);
-  }
-}
-
-function doPlay(i, combo) {
-  const p = players[i];
-  const played = new Set(combo.cards.map(c => c.value));
-  p.hand = p.hand.filter(c => !played.has(c.value));
-  const chop = isChop(combo, state.table);
-  state.table = { ...combo, by: i };
-  state.lastPlayer = i;
-  state.needThreeSpades = false;
-  let msg = `${chop ? 'Chặt! ' : ''}${p.name} played ${describe(combo)}.`;
-
-  if (p.hand.length === 0) {
-    // This player is out! Record their place.
-    p.finished = true;
-    state.finishOrder.push(i);
-    const place = PLACES[state.finishOrder.length - 1];
-    msg += ` ${p.name} ${verb(i, 'finish', 'finishes')} ${place.short} (${place.vi})!`;
-    if (stillPlaying() === 1) {
-      // Only one player left holding cards: they take last place, game over.
-      const last = players.findIndex(pl => !pl.finished);
-      state.finishOrder.push(last);
-      endGame(msg);
-      return;
-    }
-  }
-  say(msg);
-  advance();
-}
-
-function doPass(i) {
-  players[i].passed = true;
-  say(`${players[i].name} passed.`);
-  advance();
-}
-
-// Move to the next player who hasn't passed and isn't finished.
-// If we loop back to whoever made the last play, everyone else passed: new round.
-function advance() {
-  for (let k = 1; k <= 4; k++) {
-    const next = (state.turn + k) % 4;
-    if (next === state.lastPlayer) { newRound(); break; }
-    const p = players[next];
-    if (!p.passed && !p.finished) { state.turn = next; break; }
-  }
-  nextTurn();
-}
-
-function newRound() {
-  state.table = null;
-  players.forEach(p => (p.passed = false));
-  // Normally the last player to play starts the new round. If they already went out,
-  // the next player still in the game after them starts instead.
-  let leader = state.lastPlayer;
-  while (players[leader].finished) leader = (leader + 1) % 4;
-  state.turn = leader;
-  say(`${state.message} Everyone else passed — ${players[leader].name} ${verb(leader, 'start', 'starts')} a new round.`);
-}
-
-function botMove(i) {
-  if (state.over || state.turn !== i) return;
-  const moves = legalMoves(players[i].hand, state.table, state.needThreeSpades);
-  const brain = BOT_BRAINS[document.getElementById('difficulty').value] || BOT_BRAINS.easy;
-  // Card counts of opponents who are still in the game
-  const others = players.filter((p, j) => j !== i && !p.finished).map(p => p.hand.length);
-  const choice = brain(moves, state.table, players[i].hand, others);
-  if (choice) doPlay(i, choice); else doPass(i);
-}
-
-function endGame(reason, instant = false) {
-  clearTimeout(botTimer);
-  state.over = true;
-  state.lastWinner = state.finishOrder[0];
-  state.firstGame = false;
-  state.finishOrder.forEach((p, place) => (players[p].points += PLACES[place].points));
-  say(reason);
-
-  const winner = state.lastWinner;
-  const yourPlace = placeOf(0);
-  document.getElementById('resultTitle').textContent =
-    winner === 0 ? 'You win! 🎉' :
-    yourPlace > 0 ? `You placed ${PLACES[yourPlace].short} (${PLACES[yourPlace].vi})` :
-    `${players[winner].name} wins`;
-  document.getElementById('resultText').textContent = reason;
-
-  // Results table: this game's places plus running scores.
-  const order = instant ? [winner, ...[0, 1, 2, 3].filter(i => i !== winner)] : state.finishOrder;
-  document.getElementById('resultRows').innerHTML = order.map((i, place) => {
-    const placeText = instant && place > 0 ? '—' : `${PLACES[place].short} · ${PLACES[place].vi}`;
-    const gained = instant && place > 0 ? 0 : PLACES[place].points;
-    return `<tr${i === 0 ? ' class="me"' : ''}><td>${placeText}</td><td>${players[i].name}</td><td>+${gained}</td><td>${players[i].points}</td></tr>`;
-  }).join('');
-  document.getElementById('overlay').classList.add('show');
-  document.getElementById('againBtn').focus();
-}
-
-// =====================================================================
-// PART 9 — YOUR BUTTONS
-// =====================================================================
-function humanPlay() {
-  if (state.over || state.turn !== 0) return;
-  const cards = players[0].hand.filter(c => selected.has(c.value));
-  const combo = analyze(cards);
-  if (!combo) { say('Those cards don’t make a valid combination. Try a single, pair, triple, four of a kind, straight, or consecutive pairs.'); return; }
-  if (state.needThreeSpades && !cards.some(c => c.value === THREE_SPADES)) { say('The first play of the first game must include the 3♠.'); return; }
-  if (!beats(combo, state.table)) { say(`That doesn’t beat ${describe(state.table)}.`); return; }
-  selected.clear();
-  doPlay(0, combo);
-}
-
-function humanPass() {
-  if (state.over || state.turn !== 0 || !state.table) return;
-  selected.clear();
-  doPass(0);
-}
-
-function toggleCard(value) {
-  if (state.over) return;
-  selected.has(value) ? selected.delete(value) : selected.add(value);
-  render();
-}
-
-// =====================================================================
-// PART 10 — DRAWING THE SCREEN
-// render() rebuilds what you see from the game state. Call it after any change.
-// =====================================================================
-function say(text) { state.message = text; render(); }
-
-function cardHTML(c, extra = '') {
-  const red = c.suit >= 2 ? ' red' : '';
-  return `<span class="card${red} ${extra}" aria-hidden="true"><span class="r">${RANKS[c.rank]}</span><span class="s">${SUITS[c.suit]}</span></span>`;
-}
-
-const pts = n => `${n} pt${n === 1 ? '' : 's'}`;
-
-function render() {
-  // Opponents
-  document.getElementById('opponents').innerHTML = [1, 2, 3].map(i => {
-    const p = players[i];
-    const active = state.turn === i && !state.over;
-    const place = placeOf(i);
-    const status = place >= 0 ? `${PLACES[place].short} · ${PLACES[place].vi}` : p.passed ? 'Passed' : active ? 'Thinking…' : '';
-    const spoken = `${p.name}: ${place >= 0 ? 'finished ' + PLACES[place].short : p.hand.length + ' cards'}${p.passed && place < 0 ? ', passed' : ''}${active ? ', their turn' : ''}, ${pts(p.points)}`;
-    return `<div class="opp${active ? ' active' : ''}${place >= 0 ? ' done' : ''}" role="group" aria-label="${spoken}">
-      <div class="name">${p.name}</div>
-      <div><span class="back"></span><span class="count">${p.hand.length}</span></div>
-      <div class="state">${status}</div>
-      <div class="pts">${pts(p.points)}</div>
-    </div>`;
-  }).join('');
-
-  // Table
-  const t = state.table;
-  document.getElementById('tableCards').innerHTML = t ? t.cards.map(c => cardHTML(c, 'small')).join('') : '';
-  document.getElementById('tableLabel').textContent = t
-    ? `${players[t.by].name} played ${t.type === 'pairs' ? t.n / 2 + ' consecutive pairs' : TYPE_LABEL[t.type]}`
-    : 'Table is clear — new round';
-
-  // Status line
-  const yourTurn = state.turn === 0 && !state.over;
-  let msg = state.message;
-  if (yourTurn) msg += t ? ' Your turn: beat it or pass.' : ' Your turn: lead with anything.';
-  document.getElementById('status').textContent = msg;
-
-  // Your hand — each card is a real <button> so it works with keyboards and screen readers.
-  const focusedValue = document.activeElement && document.activeElement.dataset.value;
-  const hand = players[0].hand;
-  const myPlace = placeOf(0);
-  document.getElementById('hand').innerHTML = myPlace >= 0 && !state.over
-    ? `<p class="out">You finished ${PLACES[myPlace].short} (${PLACES[myPlace].vi})! Watching the bots play for the remaining places…</p>`
-    : hand.map(c => {
-        const on = selected.has(c.value);
-        return `<button class="card${c.suit >= 2 ? ' red' : ''}" data-value="${c.value}" aria-pressed="${on}" aria-label="${cardSpeech(c)}">
-          <span class="r" aria-hidden="true">${RANKS[c.rank]}</span><span class="s" aria-hidden="true">${SUITS[c.suit]}</span></button>`;
-      }).join('');
-  if (focusedValue !== undefined) {
-    const again = document.querySelector(`#hand [data-value="${focusedValue}"]`);
-    if (again) again.focus();
-  }
-
-  document.getElementById('you').classList.toggle('active', yourTurn);
-  document.getElementById('youTitle').textContent = `Your hand (${hand.length})`;
-  document.getElementById('youWins').textContent = pts(players[0].points);
-  document.getElementById('playBtn').disabled = !yourTurn || selected.size === 0;
-  document.getElementById('passBtn').disabled = !yourTurn || !t;
-  document.getElementById('clearBtn').disabled = selected.size === 0;
-}
-
-// =====================================================================
-// PART 11 — CONNECT BUTTONS TO FUNCTIONS, THEN START
-// =====================================================================
-document.getElementById('hand').addEventListener('click', e => {
-  const btn = e.target.closest('button.card');
-  if (btn) toggleCard(Number(btn.dataset.value));
-});
-document.getElementById('playBtn').addEventListener('click', humanPlay);
-document.getElementById('passBtn').addEventListener('click', humanPass);
-document.getElementById('clearBtn').addEventListener('click', () => { selected.clear(); render(); });
-document.getElementById('newGameBtn').addEventListener('click', startGame);
-document.getElementById('againBtn').addEventListener('click', startGame);
-const rules = document.getElementById('rules');
-document.getElementById('rulesBtn').addEventListener('click', () => rules.showModal());
-document.getElementById('closeRules').addEventListener('click', () => rules.close());
-rules.addEventListener('click', e => { if (e.target === rules) rules.close(); }); // tap outside to close
-
-startGame();
+document.getElementById('games').innerHTML = GAMES.map(g => `
+  <article class="game${g.ready ? '' : ' soon'}">
+    <div class="native">${g.native}</div>
+    <h2>${g.name}</h2>
+    <p>${g.blurb}</p>
+    <div class="meta">${g.players}</div>
+    ${g.ready
+      ? `<a class="btn primary" href="${g.href}">Play ${g.name}</a>`
+      : `<span class="btn" aria-disabled="true">Coming soon</span>`}
+  </article>`).join('');
 }
 </script>
 </body>

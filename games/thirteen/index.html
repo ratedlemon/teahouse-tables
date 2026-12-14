@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tiến Lên — Teahouse Tables</title>
+<meta name="claude:search" content="A playable Vietnamese Thirteen (Tiến Lên) card game for phone and desktop browsers, part of the Teahouse Tables collection. You play against three computer opponents on a green felt table, tapping cards to select singles, pairs, straights and consecutive pairs. Also known as Thirteen, Tien Len or Killer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;800&display=swap" rel="stylesheet">
+<!--
+  HOW THIS GAME IS ORGANIZED
+  This page (index.html) = what is ON the screen.
+  ../../css/common.css   = the look shared by every Teahouse Tables page
+  style.css              = the look of this game only
+  ../../js/cards.js      = cards, deck and shuffling (shared by all card games)
+  rules.js               = Tiến Lên rules
+  bots.js                = computer opponents
+  game.js                = turns, buttons, drawing the screen
+  The <script> tags at the bottom load them IN ORDER: each file uses things
+  from the files loaded before it.
+-->
+<link rel="stylesheet" href="../../css/common.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+
+
+<!-- ===================== HEADER ===================== -->
+<header>
+  <a class="home" href="../../index.html" aria-label="Back to Teahouse Tables menu">← Menu</a>
+  <h1>Tiến Lên <small>Vietnamese Thirteen</small></h1>
+  <label class="diff">Bots
+    <select id="difficulty" aria-label="Bot difficulty">
+      <option value="easy">Easy</option>
+      <option value="medium" selected>Medium</option>
+      <option value="hard" disabled>Hard (soon)</option>
+    </select>
+  </label>
+  <button class="btn" id="rulesBtn">Rules</button>
+  <button class="btn" id="newGameBtn">New game</button>
+</header>
+
+<!-- ===================== OPPONENTS ===================== -->
+<main>
+  <section id="opponents" aria-label="Opponents"></section>
+
+<!-- ===================== TABLE (the middle) ===================== -->
+  <section id="table" aria-label="Table">
+    <div id="tableCards"></div>
+    <div id="tableLabel"></div>
+  </section>
+  <!-- aria-live makes screen readers announce every change in this line -->
+  <p id="status" aria-live="polite"></p>
+
+<!-- ===================== YOUR HAND ===================== -->
+  <section id="you" aria-label="Your hand">
+    <div class="you-head"><span id="youTitle">Your hand</span><span id="youWins"></span></div>
+    <div id="hand"></div>
+    <div class="controls">
+      <button class="btn primary" id="playBtn">Play</button>
+      <button class="btn" id="passBtn">Pass</button>
+      <button class="btn" id="clearBtn">Clear</button>
+    </div>
+  </section>
+</main>
+
+<!-- ===================== END-OF-GAME POPUP ===================== -->
+<div id="overlay" role="dialog" aria-modal="true" aria-labelledby="resultTitle">
+  <div class="panel">
+    <h2 id="resultTitle"></h2>
+    <p id="resultText"></p>
+    <table>
+      <thead><tr><th>Place</th><th>Player</th><th>Game</th><th>Total</th></tr></thead>
+      <tbody id="resultRows"></tbody>
+    </table>
+    <button class="btn primary" id="againBtn">Play again</button>
+  </div>
+</div>
+
+<!-- ===================== RULES SCREEN ===================== -->
+<!-- <dialog> is a built-in popup: it traps keyboard focus and closes with the Escape key. -->
+<dialog id="rules" aria-labelledby="rulesTitle">
+  <div class="rules-head">
+    <h2 id="rulesTitle">How to play Tiến Lên</h2>
+    <button class="btn" id="closeRules">Close</button>
+  </div>
+  <div class="rules-body">
+    <h3>Goal</h3>
+    <p>Be the first to get rid of all 13 of your cards. The others keep playing for 2nd, 3rd and last place.</p>
+
+    <h3>Card order</h3>
+    <p class="order">3 · 4 · 5 · 6 · 7 · 8 · 9 · 10 · J · Q · K · A · 2</p>
+    <p>3 is the lowest card and 2 (heo) is the highest. When ranks tie, the suit decides:</p>
+    <p class="order">♠ &lt; ♣ &lt; <span class="red">♦</span> &lt; <span class="red">♥</span></p>
+    <p>So 3♠ is the weakest card in the deck and 2<span class="red">♥</span> is the strongest.</p>
+
+    <h3>What you can play</h3>
+    <ul>
+      <li><b>Single</b>: one card</li>
+      <li><b>Pair (đôi)</b>: two cards of the same rank</li>
+      <li><b>Triple (sám)</b>: three of the same rank</li>
+      <li><b>Four of a kind (tứ quý)</b>: all four of one rank</li>
+      <li><b>Straight (sảnh)</b>: 3 or more ranks in a row, like 5‑6‑7. Suits can be mixed. A 2 can’t be in a straight.</li>
+      <li><b>Consecutive pairs (đôi thông)</b>: 3 or more pairs in a row, like 44‑55‑66. No 2s.</li>
+    </ul>
+
+    <h3>Taking turns</h3>
+    <ul>
+      <li>The leader plays any combination. Each next player must play the <b>same kind and same number of cards</b>, but higher. The highest card decides which play is higher.</li>
+      <li>You can pass instead. Once you pass, you’re out until the round ends.</li>
+      <li>When everyone else has passed, the table clears and the last player to play starts a new round with anything. If that player has already gone out, the next player still in starts instead.</li>
+    </ul>
+
+    <h3>Chopping 2s (chặt heo)</h3>
+    <p>Some plays break the normal rule and beat 2s:</p>
+    <ul>
+      <li><b>A single 2</b> is beaten by four of a kind, or 3+ consecutive pairs</li>
+      <li><b>A pair of 2s</b> is beaten by four of a kind, or 4 consecutive pairs</li>
+      <li><b>3 consecutive pairs</b> are beaten by four of a kind, or 4 consecutive pairs</li>
+      <li><b>Four of a kind</b> is beaten by 4 consecutive pairs</li>
+    </ul>
+
+    <h3>Starting</h3>
+    <p>In the first game, whoever holds the 3♠ goes first and must include it in their first play. After that, the winner of the last game leads.</p>
+
+    <h3>Instant wins (tới trắng)</h3>
+    <p>If you’re dealt any of these, you win immediately:</p>
+    <ul>
+      <li>Four 2s</li>
+      <li>A dragon: one of every rank from 3 to Ace</li>
+      <li>Six pairs</li>
+      <li>Five consecutive pairs</li>
+    </ul>
+
+    <h3>Scoring in this game</h3>
+    <p>1st Nhất +3 · 2nd Nhì +2 · 3rd Ba +1 · Last Bét +0. Points add up across games until you reload the page.</p>
+  </div>
+</dialog>
+
+
+<script src="../../js/cards.js"></script>
+<script src="rules.js"></script>
+<script src="bots.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

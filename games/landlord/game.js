@@ -349,7 +349,7 @@ function render() {
   const hand = players[ME].hand;
   document.getElementById('hand').innerHTML = hand.map(c => {
     const f = cardFace(c);
-    return `<button class="card${f.red ? ' red' : ''}${isJoker(c) ? ' joker' : ''}" data-value="${c.value}" aria-pressed="${selected.has(c.value)}" aria-label="${cardSpeech(c)}">
+    return `<button class="card${f.red ? ' red' : ''}${isJoker(c) ? ' joker' : ''}" data-value="${Number(c.value)}" aria-pressed="${selected.has(c.value)}" aria-label="${cardSpeech(c)}">
       <span class="r" aria-hidden="true">${f.rank}</span><span class="s" aria-hidden="true">${f.suit}</span></button>`;
   }).join('');
   if (focusedValue !== undefined) {

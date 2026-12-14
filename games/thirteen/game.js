@@ -327,7 +327,7 @@ function render() {
     ? `<p class="out">You finished ${PLACES[myPlace].short} (${PLACES[myPlace].vi})! Watching the others play for the remaining places…</p>`
     : hand.map(c => {
         const on = selected.has(c.value);
-        return `<button class="card${c.suit >= 2 ? ' red' : ''}" data-value="${c.value}" aria-pressed="${on}" aria-label="${cardSpeech(c)}">
+        return `<button class="card${c.suit >= 2 ? ' red' : ''}" data-value="${Number(c.value)}" aria-pressed="${on}" aria-label="${cardSpeech(c)}">
           <span class="r" aria-hidden="true">${RANKS[c.rank]}</span><span class="s" aria-hidden="true">${SUITS[c.suit]}</span></button>`;
       }).join('');
   if (focusedValue !== undefined) {

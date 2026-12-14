@@ -38,6 +38,7 @@ const Online = (() => {
   const ROOT = MOCK ? 'mock/' : '';
   const path = p => `${ROOT}rooms/${api.code}/${p}`;
   const NAME_KEY = 'teahouse-name';
+  const KNOWN_GAMES = ['thirteen', 'landlord', 'xiangqi'];
 
   // ---------------------------------------------------------------
   // 1. DATABASE DRIVERS — the same small set of operations, two ways.
@@ -336,7 +337,11 @@ const Online = (() => {
     api.code = params.get('room').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
     info = await db.get(path('info'));
     if (!info) { fail(`Room ${api.code} doesn’t exist. Check the link, or ask for a new one.`); return true; }
-    if (info.game !== game.id) { location.href = `../${info.game}/index.html?room=${api.code}${MOCK ? '&mock=1' : ''}`; return true; }
+    if (info.game !== game.id) {
+      // The link was for a different game: go there — but only to one of OUR game pages.
+      if (!KNOWN_GAMES.includes(info.game)) { fail('That room link isn’t valid.'); return true; }
+      location.href = `../${info.game}/index.html?room=${api.code}${MOCK ? '&mock=1' : ''}`; return true;
+    }
     const s = await db.get(path('seats')) || {};
     const mySeat = Object.keys(s).find(k => s[k] && s[k].uid === api.uid);
 
